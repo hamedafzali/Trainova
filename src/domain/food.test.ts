@@ -47,6 +47,11 @@ describe("food data", () => {
     expect(searchFoods(FOODS, "greek yog").map((f) => f.id)).toContain("greek-yogurt");
     expect(searchFoods(FOODS, "chicken")[0].id).toMatch(/^chicken/);
     expect(searchFoods(FOODS, "")).toEqual([]);
+    // Other names, without caring about case or umlauts.
+    expect(searchFoods(FOODS, "zwetschgen")[0].id).toBe("plum");
+    expect(searchFoods(FOODS, "Pflaume")[0].id).toBe("plum");
+    expect(searchFoods(FOODS, "dorrpflaumen")[0].id).toBe("prunes");
+    expect(searchFoods(FOODS, "plum").map((f) => f.id)).toEqual(expect.arrayContaining(["plum", "prunes"]));
   });
 });
 

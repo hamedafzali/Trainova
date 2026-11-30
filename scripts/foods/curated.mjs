@@ -141,6 +141,8 @@ export const CURATED = [
   { id: "pineapple", fdc: 169124, name: "Pineapple", cat: "fruit", roles: [], portions: [["1 cup", 165]] },
   { id: "watermelon", fdc: 167765, name: "Watermelon", cat: "fruit", roles: [], portions: [["1 wedge", 286]] },
   { id: "peach", fdc: 169928, name: "Peach", cat: "fruit", roles: [], portions: [["1 medium", 150]] },
+  { id: "plum", fdc: 169949, name: "Plum", cat: "fruit", roles: ["fruit"], portions: [["1 plum", 66]], aka: ["Zwetschge", "Zwetschgen", "Zwetschke", "Pflaume", "Pflaumen"] },
+  { id: "prunes", fdc: 168162, name: "Prunes (dried plums)", cat: "fruit", roles: [], portions: [["1 prune", 10]], aka: ["Trockenpflaumen", "Backpflaumen", "Dörrpflaumen"] },
   { id: "raisins", fdc: 168165, name: "Raisins", cat: "fruit", roles: [], portions: [["1 small box", 43]] },
   { id: "dates", fdc: 168191, name: "Dates, medjool", cat: "fruit", roles: [], portions: [["1 date", 24]] },
 

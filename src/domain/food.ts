@@ -26,6 +26,8 @@ export interface FoodItem {
   fib?: number;
   /** Household portions: [label, grams]. */
   portions: [string, number][];
+  /** Other names people search for, such as the German name. */
+  aka?: string[];
   brand?: string;
   barcode?: string;
 }
@@ -133,10 +135,10 @@ export function searchFoods(foods: FoodItem[], query: string, limit = 20): FoodI
   if (words.length === 0) return [];
   const scored: [number, FoodItem][] = [];
   for (const f of foods) {
-    const name = norm(f.name + (f.brand ? ` ${f.brand}` : ""));
+    const name = norm(f.name + (f.brand ? ` ${f.brand}` : "") + (f.aka?.length ? ` ${f.aka.join(" ")}` : ""));
     if (!words.every((w) => name.includes(w))) continue;
     let score = 0;
-    if (name.startsWith(words[0])) score += 4;
+    if ([f.name, ...(f.aka ?? [])].some((n) => norm(n).startsWith(words[0]))) score += 4;
     for (const w of words) if (new RegExp(`\\b${w.replace(/[^a-z0-9]/g, "")}`).test(name)) score += 2;
     score -= name.length / 100;
     scored.push([score, f]);

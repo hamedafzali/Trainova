@@ -113,6 +113,8 @@ export const BUILT_IN_FOODS: FoodItem[] = [
   { id: "pineapple", name: "Pineapple", cat: "fruit", fdc: 169124, kcal: 50, p: 0.5, c: 13.1, f: 0.1, fib: 1.4, portions: [["1 cup", 165]] },
   { id: "watermelon", name: "Watermelon", cat: "fruit", fdc: 167765, kcal: 30, p: 0.6, c: 7.6, f: 0.2, fib: 0.4, portions: [["1 wedge", 286]] },
   { id: "peach", name: "Peach", cat: "fruit", fdc: 169928, kcal: 39, p: 0.9, c: 9.5, f: 0.3, fib: 1.5, portions: [["1 medium", 150]] },
+  { id: "plum", name: "Plum", cat: "fruit", roles: ["fruit"], fdc: 169949, kcal: 46, p: 0.7, c: 11.4, f: 0.3, fib: 1.4, portions: [["1 plum", 66]], aka: ["Zwetschge", "Zwetschgen", "Zwetschke", "Pflaume", "Pflaumen"] },
+  { id: "prunes", name: "Prunes (dried plums)", cat: "fruit", fdc: 168162, kcal: 240, p: 2.2, c: 63.9, f: 0.4, fib: 7.1, portions: [["1 prune", 10]], aka: ["Trockenpflaumen", "Backpflaumen", "Dörrpflaumen"] },
   { id: "raisins", name: "Raisins", cat: "fruit", fdc: 168165, kcal: 299, p: 3.3, c: 79.3, f: 0.3, fib: 4.5, portions: [["1 small box", 43]] },
   { id: "dates", name: "Dates, medjool", cat: "fruit", fdc: 168191, kcal: 277, p: 1.8, c: 75, f: 0.2, fib: 6.7, portions: [["1 date", 24]] },
   { id: "almonds", name: "Almonds", cat: "fat", roles: ["fat", "snack"], fdc: 170567, kcal: 579, p: 21.2, c: 21.6, f: 49.9, fib: 12.5, portions: [["1 handful", 28]] },
