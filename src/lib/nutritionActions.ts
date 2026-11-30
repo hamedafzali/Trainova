@@ -17,7 +17,7 @@ import {
   type MealSlot,
 } from "@/domain/food";
 import type { NutritionTargets } from "@/domain/coach";
-import { apiFetch } from "@/lib/auth";
+import { apiFetch, isSignedIn } from "@/lib/auth";
 import { stableHash } from "@/lib/hash";
 import { uid } from "@/lib/id";
 import { useStore } from "@/lib/store";
@@ -52,11 +52,23 @@ export async function lookupFood(query: { q: string } | { barcode: string }): Pr
  */
 export type AiDish = { name: string; parts: DishPart[] };
 
-export async function aiFindFood(q: string): Promise<{ foods: FoodItem[] | null; dish: AiDish | null }> {
+export async function aiFindFood(q: string): Promise<{ foods: FoodItem[] | null; dish: AiDish | null; error?: string }> {
   const query = q.trim().toLowerCase();
-  const res = await postCoach<{ foods: FoodItem[] | null; dish?: AiDish | null }>("food_find", { query }, stableHash({ food: query }));
-  const dish = res?.dish && Array.isArray(res.dish.parts) && res.dish.parts.length >= 2 ? res.dish : null;
-  return { foods: Array.isArray(res?.foods) ? res.foods : null, dish };
+  const fail = (error: string) => ({ foods: null, dish: null, error });
+  if (!isSignedIn()) return fail("Sign in to use the AI food finder.");
+  try {
+    const res = await apiFetch("/api/ai/coach", {
+      method: "POST",
+      body: JSON.stringify({ action: "food_find", data: { query }, contextHash: stableHash({ food: query }) }),
+    });
+    const body = (await res.json().catch(() => null)) as { foods?: unknown; dish?: AiDish | null; error?: unknown } | null;
+    const reason = typeof body?.error === "string" ? body.error : null;
+    if (!res.ok || !Array.isArray(body?.foods)) return fail(reason ?? `The AI couldn't search right now (error ${res.status}). Try a quick add.`);
+    const dish = body.dish && Array.isArray(body.dish.parts) && body.dish.parts.length >= 2 ? body.dish : null;
+    return { foods: body.foods as FoodItem[], dish };
+  } catch {
+    return fail("No connection to the AI. Try again, or use a quick add.");
+  }
 }
 
 /** "هویج پلو (Carrot rice)": what the user typed, with the English name when it differs. */

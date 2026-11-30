@@ -25,7 +25,7 @@ import { aiConfigured, aiDisabledResponse } from "@/server/aiConfig";
 import { meteredAi } from "@/server/aiRuns";
 import { cached } from "@/lib/cache/cacheMiddleware";
 import { getMealPlanChoices } from "@/services/ai/mealPlan";
-import { getFoodMatch } from "@/services/ai/foodFind";
+import { FoodFindUnavailable, getFoodMatch } from "@/services/ai/foodFind";
 import { resolveDishParts, searchTerms } from "@/server/usdaFoods";
 import { DIETS, type Diet } from "@/domain/food";
 import { CACHE_KEYS, CACHE_TTL } from "@/lib/cache/cacheKeys";
@@ -98,17 +98,23 @@ export async function POST(request: NextRequest) {
         const raw = (data as { query?: unknown } | null)?.query;
         const query = typeof raw === "string" ? raw.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80) : "";
         if (query.length < 2) return NextResponse.json({ error: "Enter at least 2 characters", code: "INVALID_INPUT" }, { status: 400 });
-        const match = await cached(
-          CACHE_KEYS.AI_FOOD_FIND(query),
-          () => meteredAi({ userId: authorization.user.userId, task: "food.find" }, () => getFoodMatch(query)),
-          { ttl: CACHE_TTL.AI_COACH }
-        );
-        if (!match) return NextResponse.json({ foods: null, dish: null });
-        const dishParts = match.dish ? await resolveDishParts(match.dish.parts) : null;
-        return NextResponse.json({
-          foods: match.terms.length ? await searchTerms(match.terms) : [],
-          dish: dishParts && match.dish ? { name: match.dish.name, parts: dishParts } : null,
-        });
+        try {
+          const match = await cached(
+            CACHE_KEYS.AI_FOOD_FIND(query),
+            () => meteredAi({ userId: authorization.user.userId, task: "food.find" }, () => getFoodMatch(query)),
+            { ttl: CACHE_TTL.AI_COACH }
+          );
+          if (!match) return NextResponse.json({ foods: null, dish: null, error: "The AI's answer couldn't be used. Try other words, or a quick add." });
+          const dishParts = match.dish ? await resolveDishParts(match.dish.parts) : null;
+          return NextResponse.json({
+            foods: match.terms.length ? await searchTerms(match.terms) : [],
+            dish: dishParts && match.dish ? { name: match.dish.name, parts: dishParts } : null,
+          });
+        } catch (error) {
+          console.error("Food find error:", error instanceof Error ? error.message : error);
+          const msg = error instanceof FoodFindUnavailable ? "The AI service didn't answer. Try again later, or use a quick add." : "The food search failed on the server. Try again, or use a quick add.";
+          return NextResponse.json({ foods: null, dish: null, error: msg });
+        }
       }
       default:
         return NextResponse.json(

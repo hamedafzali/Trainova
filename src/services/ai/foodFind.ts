@@ -26,6 +26,9 @@ Rules:
 const TERM_RE = /^[a-z][a-z ,'-]{1,40}$/;
 const NAME_RE = /^[\p{L}][\p{L} ,'()-]{1,40}$/u;
 
+/** The AI provider didn't answer (as opposed to answering with something unusable). */
+export class FoodFindUnavailable extends Error {}
+
 export type DishSpec = { name: string; parts: { term: string; pct: number }[] };
 export type FoodMatch = { terms: string[]; dish: DishSpec | null };
 
@@ -100,7 +103,7 @@ export function parseFoodMatch(text: string): FoodMatch | null {
   }
 }
 
-/** English USDA search terms (and a dish breakdown) for what the user typed; empty when it isn't a food, null on failure. */
+/** English USDA search terms (and a dish breakdown) for what the user typed; empty when it isn't a food, null when the answer is unusable; throws FoodFindUnavailable when the provider fails. */
 export async function getFoodMatch(query: string): Promise<FoodMatch | null> {
   notePromptVersion(promptVersion("food.find", FOOD_FIND_SYSTEM_PROMPT));
   const clean = query.replace(/[\r\n]+/g, " ").slice(0, 80).trim();
@@ -118,8 +121,9 @@ export async function getFoodMatch(query: string): Promise<FoodMatch | null> {
     const match = parseFoodMatch(text);
     if (!match) noteRejected("BAD_OUTPUT");
     return match;
-  } catch {
+  } catch (e) {
+    // The provider failed (key, quota, timeout): not the model's answer, so the route reports it as such.
     if (!currentRun()?.errorCode) noteRejected("BAD_OUTPUT");
-    return null;
+    throw new FoodFindUnavailable(e instanceof Error ? e.message : String(e));
   }
 }

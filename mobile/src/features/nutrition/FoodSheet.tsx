@@ -115,7 +115,7 @@ function SearchView({ onPick, onDish, onQuick }: { onPick: (f: FoodItem) => void
       dish: r.dish ? { name: dishName(q, r.dish.name), parts: r.dish.parts } : null,
       note:
         r.foods === null
-          ? "The AI couldn't search right now. Try a quick add."
+          ? (r.error ?? "The AI couldn't search right now. Try a quick add.")
           : r.foods.length === 0 && !r.dish
             ? `No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`
             : null,

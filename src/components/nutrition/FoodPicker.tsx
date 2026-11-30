@@ -97,7 +97,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
     setAiBusy(false);
     setAiFoods(r.foods ?? []);
     setAiDish(r.dish ? { name: dishName(q, r.dish.name), parts: r.dish.parts } : null);
-    if (r.foods === null) setNote("The AI couldn't search right now. Try a quick add.");
+    if (r.foods === null) setNote(r.error ?? "The AI couldn't search right now. Try a quick add.");
     else if (r.foods.length === 0 && !r.dish) setNote(`No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`);
   };
 
