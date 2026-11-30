@@ -10,13 +10,14 @@ import { Barcode, ChevronLeft, Clock, Database, Package, Search, Sparkles, Utens
 import { BUILT_IN_FOODS } from "@/data/foods";
 import { FOOD_LIMITS, MEAL_LABEL, MEAL_SLOTS, macrosFor, recentFoods, searchFoods, type FoodItem, type MealSlot } from "@/domain/food";
 import { useAiStatus } from "@/lib/ai";
-import { BARCODE_RE, aiFindFood, foodFromEntry, isUsdaFood, logFoodItem, lookupFood } from "@/lib/nutritionActions";
+import { BARCODE_RE, aiFindFood, dishName, foodFromEntry, isUsdaFood, logFoodItem, lookupFood, type AiDish } from "@/lib/nutritionActions";
 import { useStore } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { Button, Chip, EmptySlot, Field, ListCard, ListRow, Row, Sheet, Txt } from "~/ui/kit";
 import { radius, usePalette } from "~/ui/theme";
+import { DishEditor } from "./DishEditor";
 
-type View_ = { kind: "search" } | { kind: "amount"; food: FoodItem } | { kind: "quick" };
+type View_ = { kind: "search" } | { kind: "amount"; food: FoodItem } | { kind: "quick" } | { kind: "dish"; dish: AiDish };
 
 const num = (v: string) => Number(v.replace(",", "."));
 
@@ -24,7 +25,8 @@ export function FoodSheet({ open, date, meal, onClose }: { open: boolean; date: 
   const [view, setView] = useState<View_>({ kind: "search" });
   const [slot, setSlot] = useState<MealSlot>(meal);
 
-  const title = view.kind === "amount" ? view.food.name : view.kind === "quick" ? "Quick add" : `Add to ${MEAL_LABEL[slot].toLowerCase()}`;
+  const title =
+    view.kind === "amount" ? view.food.name : view.kind === "dish" ? view.dish.name : view.kind === "quick" ? "Quick add" : `Add to ${MEAL_LABEL[slot].toLowerCase()}`;
   const back = view.kind !== "search" ? () => setView({ kind: "search" }) : null;
   const done = (name: string) => {
     toast(`Logged ${name}`, { variant: "success" });
@@ -41,7 +43,10 @@ export function FoodSheet({ open, date, meal, onClose }: { open: boolean; date: 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       {back && <Button variant="ghost" small icon={ChevronLeft} label="Back" onPress={back} style={{ alignSelf: "flex-start" }} />}
-      {view.kind === "search" && <SearchView onPick={(food) => setView({ kind: "amount", food })} onQuick={() => setView({ kind: "quick" })} />}
+      {view.kind === "search" && (
+        <SearchView onPick={(food) => setView({ kind: "amount", food })} onDish={(dish) => setView({ kind: "dish", dish })} onQuick={() => setView({ kind: "quick" })} />
+      )}
+      {view.kind === "dish" && <DishEditor name={view.dish.name} parts={view.dish.parts} onNext={(food) => setView({ kind: "amount", food })} />}
       {view.kind === "amount" && (
         <AmountForm
           food={view.food}
@@ -65,12 +70,12 @@ export function FoodSheet({ open, date, meal, onClose }: { open: boolean; date: 
   );
 }
 
-function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuick: () => void }) {
+function SearchView({ onPick, onDish, onQuick }: { onPick: (f: FoodItem) => void; onDish: (d: AiDish) => void; onQuick: () => void }) {
   const log = useStore((s) => s.foodLog);
   const [query, setQuery] = useState("");
   // Results and messages belong to the query that produced them.
   const [found, setFound] = useState<{ q: string; foods: FoodItem[] | null; note: string | null } | null>(null);
-  const [aiFound, setAiFound] = useState<{ q: string; foods: FoodItem[]; note: string | null } | null>(null);
+  const [aiFound, setAiFound] = useState<{ q: string; foods: FoodItem[]; dish: AiDish | null; note: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const ai = useAiStatus();
@@ -78,6 +83,7 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
   const q = query.trim();
   const remote = found?.q === q ? found.foods : null;
   const aiFoods = aiFound?.q === q ? aiFound.foods : null;
+  const aiDish = aiFound?.q === q ? aiFound.dish : null;
   const note = (aiFound?.q === q ? aiFound.note : null) ?? (found?.q === q ? found.note : null);
   const usda = remote?.filter(isUsdaFood) ?? [];
   const packaged = remote?.filter((f) => !isUsdaFood(f)) ?? [];
@@ -106,10 +112,11 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
     setAiFound({
       q,
       foods: r.foods ?? [],
+      dish: r.dish ? { name: dishName(q, r.dish.name), parts: r.dish.parts } : null,
       note:
         r.foods === null
           ? "The AI couldn't search right now. Try a quick add."
-          : r.foods.length === 0
+          : r.foods.length === 0 && !r.dish
             ? `No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`
             : null,
     });
@@ -168,9 +175,23 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
           onPress={searchPackaged}
         />
       )}
+      {q && aiDish && (
+        <View style={{ gap: 8 }}>
+          <Txt v="eyebrow">Found with AI</Txt>
+          <ListCard>
+            <ListRow
+              icon={Sparkles}
+              title={`Log “${aiDish.name}” as one dish`}
+              meta={`${aiDish.parts.map((x) => x.food.name.split(",")[0]).join(" · ")}. Check the ingredients first.`}
+              onPress={() => onDish(aiDish)}
+              last
+            />
+          </ListCard>
+        </View>
+      )}
       {q && aiFoods && aiFoods.length > 0 && (
         <View style={{ gap: 8 }}>
-          <Txt v="eyebrow">Found with AI · values from USDA</Txt>
+          <Txt v="eyebrow">{aiDish ? "Or log the ingredients one by one" : "Found with AI · values from USDA"}</Txt>
           {rows(aiFoods.map((f) => ({ key: `ai:${f.id}`, name: f.name, meta: `${f.kcal} kcal per 100 g · ${f.p} g protein`, food: f })), Sparkles)}
         </View>
       )}
@@ -178,7 +199,7 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
         <Button variant="secondary" icon={Sparkles} busy={aiBusy} label={`Not here? Ask AI to find “${q}”`} onPress={askAi} />
       )}
       {note && <Txt v="bodySm">{note}</Txt>}
-      {q && (usda.length > 0 || (aiFoods?.length ?? 0) > 0) && <Txt v="meta">Food values from USDA FoodData Central.</Txt>}
+      {q && (usda.length > 0 || (aiFoods?.length ?? 0) > 0 || aiDish) && <Txt v="meta">Food values from USDA FoodData Central.</Txt>}
       {q && packaged.length > 0 && <Txt v="meta">Packaged food data from Open Food Facts (ODbL).</Txt>}
     </>
   );

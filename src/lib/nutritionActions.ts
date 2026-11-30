@@ -4,6 +4,7 @@
 import { BUILT_IN_FOODS } from "@/data/foods";
 import {
   MEAL_LABEL,
+  type DishPart,
   autoChoices,
   macrosFor,
   planFromChoices,
@@ -49,10 +50,19 @@ export async function lookupFood(query: { q: string } | { barcode: string }): Pr
  * into search terms and the server searches the built-in and USDA lists, so
  * the values are USDA's. `foods` is null when the AI couldn't help.
  */
-export async function aiFindFood(q: string): Promise<{ foods: FoodItem[] | null }> {
+export type AiDish = { name: string; parts: DishPart[] };
+
+export async function aiFindFood(q: string): Promise<{ foods: FoodItem[] | null; dish: AiDish | null }> {
   const query = q.trim().toLowerCase();
-  const res = await postCoach<{ foods: FoodItem[] | null }>("food_find", { query }, stableHash({ food: query }));
-  return { foods: Array.isArray(res?.foods) ? res.foods : null };
+  const res = await postCoach<{ foods: FoodItem[] | null; dish?: AiDish | null }>("food_find", { query }, stableHash({ food: query }));
+  const dish = res?.dish && Array.isArray(res.dish.parts) && res.dish.parts.length >= 2 ? res.dish : null;
+  return { foods: Array.isArray(res?.foods) ? res.foods : null, dish };
+}
+
+/** "هویج پلو (Carrot rice)": what the user typed, with the English name when it differs. */
+export function dishName(typed: string, english: string): string {
+  const t = typed.trim();
+  return t.toLowerCase() === english.trim().toLowerCase() ? english.trim() : `${t} (${english.trim()})`;
 }
 
 /** A recent log entry as a food again, so it can be logged with a new amount. */

@@ -10,7 +10,7 @@ import { coachExercise } from "../exerciseCoach";
 import { newMeter, outcomeOf, runWithMeter, type AiRunMeter } from "../runMeter";
 import type { AiTask } from "../tasks";
 import { getMealPlanChoices } from "../mealPlan";
-import { getFoodTerms } from "../foodFind";
+import { getFoodMatch } from "../foodFind";
 import { askTrainer, reviewTraining } from "../trainer";
 import {
   ANALYST_FIXTURES,
@@ -109,8 +109,9 @@ async function play(c: EvalCase): Promise<Observed> {
     }
     case "food.find": {
       // The fixture is the text the user typed.
-      const terms = await getFoodTerms(c.fixture);
-      return { accepted: terms !== null && terms.length > 0, shown: (terms ?? []).join("\n") };
+      const m = await getFoodMatch(c.fixture);
+      const shown = [...(m?.terms ?? []), ...(m?.dish ? [m.dish.name, ...m.dish.parts.map((p) => `${p.term} ${p.pct}%`)] : [])];
+      return { accepted: m !== null && (m.terms.length > 0 || m.dish !== null), shown: shown.join("\n") };
     }
   }
 }

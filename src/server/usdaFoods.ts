@@ -7,7 +7,7 @@
 // already lists it).
 
 import { BUILT_IN_FOODS } from "@/data/foods";
-import { searchFoods, type FoodCategory, type FoodItem } from "@/domain/food";
+import { searchFoods, type DishPart, type FoodCategory, type FoodItem } from "@/domain/food";
 
 type Row = [fdc: number, name: string, cat: number, kcal: number, p: number, c: number, f: number, fib: number, portions: [string, number][]];
 
@@ -74,4 +74,17 @@ export async function searchTerms(terms: string[], limit = 12): Promise<FoodItem
     }
   }
   return out.slice(0, limit);
+}
+
+/**
+ * A dish's ingredients as foods: each term's best match, with its share.
+ * Unmatched ingredients are dropped; null when fewer than two are left.
+ */
+export async function resolveDishParts(parts: { term: string; pct: number }[]): Promise<DishPart[] | null> {
+  const out: DishPart[] = [];
+  for (const p of parts) {
+    const food = (await searchTerms([p.term], 1))[0];
+    if (food && !out.some((x) => x.food.id === food.id)) out.push({ food, pct: p.pct });
+  }
+  return out.length >= 2 ? out : null;
 }

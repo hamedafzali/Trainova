@@ -125,6 +125,42 @@ export function portionHint(food: FoodItem, grams: number): string | null {
   return null;
 }
 
+// ── Mixed dishes ────────────────────────────────────────────────────────────
+
+/** One ingredient of a mixed dish and its share of the dish's weight, in percent. */
+export type DishPart = { food: FoodItem; pct: number };
+
+/** Portion sizes for a mixed dish. App estimates, not from the AI. */
+export const DISH_PORTIONS: [string, number][] = [
+  ["1 plate", 350],
+  ["1 bowl", 250],
+  ["1 cup", 200],
+];
+
+/**
+ * A mixed dish as one food: per-100 g values are its ingredients' values
+ * weighted by their shares (normalized, so they need not add up to 100).
+ * Null when no ingredient has a share.
+ */
+export function dishFood(name: string, parts: DishPart[]): FoodItem | null {
+  const used = parts.filter((x) => x.pct > 0);
+  const total = used.reduce((n, x) => n + x.pct, 0);
+  if (total <= 0) return null;
+  const avg = (k: "kcal" | "p" | "c" | "f" | "fib") => used.reduce((n, x) => n + (x.food[k] ?? 0) * x.pct, 0) / total;
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, FOOD_LIMITS.nameLength) || "Mixed dish";
+  return {
+    id: `dish:${norm(clean)}`,
+    name: clean,
+    cat: "meal",
+    kcal: Math.round(avg("kcal")),
+    p: r1(avg("p")),
+    c: r1(avg("c")),
+    f: r1(avg("f")),
+    fib: r1(avg("fib")),
+    portions: DISH_PORTIONS,
+  };
+}
+
 // ── Search ──────────────────────────────────────────────────────────────────
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");

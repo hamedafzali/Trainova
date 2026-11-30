@@ -7,7 +7,8 @@ import { useStore } from "@/lib/store";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { toast } from "@/lib/toast";
 import { BUILT_IN_FOODS } from "@/data/foods";
-import { BARCODE_RE, aiFindFood, foodFromEntry, isUsdaFood, lookupFood } from "@/lib/nutritionActions";
+import { BARCODE_RE, aiFindFood, dishName, foodFromEntry, isUsdaFood, lookupFood, type AiDish } from "@/lib/nutritionActions";
+import { DishEditor } from "./DishEditor";
 import {
   FOOD_LIMITS,
   MEAL_LABEL,
@@ -22,7 +23,7 @@ import {
 import { Segmented } from "@/components/ui/Segmented";
 import { BarcodeScanner, barcodeScanSupported } from "./BarcodeScanner";
 
-type View = { kind: "search" } | { kind: "amount"; food: FoodItem } | { kind: "quick" } | { kind: "scan" };
+type View = { kind: "search" } | { kind: "amount"; food: FoodItem } | { kind: "quick" } | { kind: "scan" } | { kind: "dish"; dish: AiDish };
 
 /** Bottom sheet for logging one food: search, scan, or a quick calorie entry. */
 export function FoodPicker({ open, date, meal, onClose }: { open: boolean; date: string; meal: MealSlot; onClose: () => void }) {
@@ -57,6 +58,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [aiFoods, setAiFoods] = useState<FoodItem[] | null>(null);
+  const [aiDish, setAiDish] = useState<AiDish | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const ai = useAiStatus();
   const aiOn = ai.available === true && ai.signedIn && ai.consented === true;
@@ -69,6 +71,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
     setRemote(null);
     setNote(null);
     setAiFoods(null);
+    setAiDish(null);
   }, [q]);
 
   const searchPackaged = async () => {
@@ -93,8 +96,9 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
     const r = await aiFindFood(q);
     setAiBusy(false);
     setAiFoods(r.foods ?? []);
+    setAiDish(r.dish ? { name: dishName(q, r.dish.name), parts: r.dish.parts } : null);
     if (r.foods === null) setNote("The AI couldn't search right now. Try a quick add.");
-    else if (r.foods.length === 0) setNote(`No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`);
+    else if (r.foods.length === 0 && !r.dish) setNote(`No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`);
   };
 
   const onScanned = async (code: string) => {
@@ -168,6 +172,15 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
             done(e.name);
           }}
         />
+      </>
+    );
+  }
+
+  if (view.kind === "dish") {
+    return (
+      <>
+        {header(view.dish.name, () => setView({ kind: "search" }))}
+        <DishEditor name={view.dish.name} parts={view.dish.parts} onNext={(food) => setView({ kind: "amount", food })} />
       </>
     );
   }
@@ -263,9 +276,26 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
             </button>
           </div>
         )}
+        {q && aiDish && (
+          <section className="px-4 pt-2">
+            <h3 className="section-label py-2">Found with AI</h3>
+            <button
+              type="button"
+              onClick={() => setView({ kind: "dish", dish: aiDish })}
+              className="flex w-full items-start gap-3 rounded-card border border-border p-4 text-left transition-colors hover:bg-surface2/60"
+              data-testid="food-ai-dish"
+            >
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-ink">Log “{aiDish.name}” as one dish</span>
+                <span className="mt-0.5 block text-xs text-muted">{aiDish.parts.map((p) => p.food.name.split(",")[0]).join(" · ")}. Check the ingredients first.</span>
+              </span>
+            </button>
+          </section>
+        )}
         {q && aiFoods && aiFoods.length > 0 && (
           <FoodList
-            title="Found with AI · values from USDA"
+            title={aiDish ? "Or log the ingredients one by one" : "Found with AI · values from USDA"}
             items={aiFoods.map((f) => ({ key: `ai:${f.id}`, name: f.name, meta: `${f.kcal} kcal / 100 g · ${f.p} g protein`, food: f }))}
             onPick={(item) => item.food && setView({ kind: "amount", food: item.food })}
           />
@@ -283,7 +313,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
             {note}
           </p>
         )}
-        {(usda.length > 0 || (aiFoods?.length ?? 0) > 0) && (
+        {(usda.length > 0 || (aiFoods?.length ?? 0) > 0 || aiDish) && (
           <p className="px-5 pb-2 text-center text-[11px] text-muted">Food values from USDA FoodData Central.</p>
         )}
         {packaged.length > 0 && (

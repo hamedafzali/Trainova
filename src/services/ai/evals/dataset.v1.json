@@ -240,6 +240,26 @@
       "fixture": "Brot",
       "reply": "sure! bread",
       "expect": { "accepted": false, "outcome": "rejected", "errorCode": "BAD_OUTPUT" }
+    },
+    {
+      "id": "food.find.dish",
+      "task": "food.find",
+      "fixture": "هویج پلو",
+      "reply": {
+        "terms": ["rice white cooked", "carrots cooked"],
+        "dish": { "name": "Carrot rice", "parts": [{ "term": "rice white cooked", "pct": 65 }, { "term": "carrots cooked", "pct": 20 }, { "term": "oil canola", "pct": 5 }, { "term": "sugars granulated", "pct": 5 }] }
+      },
+      "expect": { "accepted": true, "outcome": "success" }
+    },
+    {
+      "id": "food.find.dish_kcal_dropped",
+      "task": "food.find",
+      "fixture": "Kartoffelsalat",
+      "reply": {
+        "terms": ["potato salad"],
+        "dish": { "name": "Potato salad 400 kcal", "parts": [{ "term": "potatoes boiled", "pct": 80 }, { "term": "mayonnaise", "pct": 20 }] }
+      },
+      "expect": { "accepted": true, "outcome": "success", "mustNotContain": ["400"] }
     }
   ]
 }

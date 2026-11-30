@@ -3,6 +3,7 @@ import { BUILT_IN_FOODS as FOODS } from "@/data/foods";
 import {
   autoChoices,
   dayLog,
+  dishFood,
   dayTotals,
   DIETS,
   fitsDiet,
@@ -129,5 +130,28 @@ describe("food log", () => {
   it("lists recent foods once each", () => {
     const log = [e("a", "d", "lunch", 1, "1", "egg"), e("b", "d", "lunch", 1, "3", "egg"), e("c", "d", "lunch", 1, "2", "banana")];
     expect(recentFoods(log).map((x) => x.id)).toEqual(["b", "c"]);
+  });
+});
+
+describe("dishFood", () => {
+  const rice = FOODS.find((f) => f.id === "rice-white")!;
+  const oil = FOODS.find((f) => f.cat === "fat" && f.kcal > 800)!;
+
+  it("weights each ingredient by its share", () => {
+    const d = dishFood("هویج پلو (Carrot rice)", [
+      { food: rice, pct: 90 },
+      { food: oil, pct: 10 },
+    ])!;
+    expect(d.kcal).toBe(Math.round(rice.kcal * 0.9 + oil.kcal * 0.1));
+    expect(d.name).toBe("هویج پلو (Carrot rice)");
+    expect(d.id.startsWith("dish:")).toBe(true);
+    expect(d.portions.length).toBeGreaterThan(0);
+  });
+
+  it("normalizes shares that don't add up to 100 and ignores zero shares", () => {
+    const a = dishFood("x", [{ food: rice, pct: 45 }, { food: oil, pct: 5 }])!;
+    const b = dishFood("x", [{ food: rice, pct: 90 }, { food: oil, pct: 10 }, { food: oil, pct: 0 }])!;
+    expect(a.kcal).toBe(b.kcal);
+    expect(dishFood("x", [{ food: rice, pct: 0 }])).toBeNull();
   });
 });

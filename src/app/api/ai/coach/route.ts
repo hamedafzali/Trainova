@@ -10,6 +10,8 @@
 //   - "food_find": English USDA search terms for a food typed in any
 //               language; the server searches the built-in and USDA lists
 //               with them, so the foods and their values come from USDA.
+//               A mixed dish also comes back as USDA ingredients with the
+//               model's rough share of each, for the user to check.
 // The route returns text or food ids only, never a training or nutrition
 // figure it made up; meal_plan echoes the server-computed targets.
 
@@ -23,8 +25,8 @@ import { aiConfigured, aiDisabledResponse } from "@/server/aiConfig";
 import { meteredAi } from "@/server/aiRuns";
 import { cached } from "@/lib/cache/cacheMiddleware";
 import { getMealPlanChoices } from "@/services/ai/mealPlan";
-import { getFoodTerms } from "@/services/ai/foodFind";
-import { searchTerms } from "@/server/usdaFoods";
+import { getFoodMatch } from "@/services/ai/foodFind";
+import { resolveDishParts, searchTerms } from "@/server/usdaFoods";
 import { DIETS, type Diet } from "@/domain/food";
 import { CACHE_KEYS, CACHE_TTL } from "@/lib/cache/cacheKeys";
 
@@ -96,13 +98,17 @@ export async function POST(request: NextRequest) {
         const raw = (data as { query?: unknown } | null)?.query;
         const query = typeof raw === "string" ? raw.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80) : "";
         if (query.length < 2) return NextResponse.json({ error: "Enter at least 2 characters", code: "INVALID_INPUT" }, { status: 400 });
-        const terms = await cached(
+        const match = await cached(
           CACHE_KEYS.AI_FOOD_FIND(query),
-          () => meteredAi({ userId: authorization.user.userId, task: "food.find" }, () => getFoodTerms(query)),
+          () => meteredAi({ userId: authorization.user.userId, task: "food.find" }, () => getFoodMatch(query)),
           { ttl: CACHE_TTL.AI_COACH }
         );
-        if (!terms) return NextResponse.json({ foods: null, terms: null });
-        return NextResponse.json({ foods: terms.length ? await searchTerms(terms) : [], terms });
+        if (!match) return NextResponse.json({ foods: null, dish: null });
+        const dishParts = match.dish ? await resolveDishParts(match.dish.parts) : null;
+        return NextResponse.json({
+          foods: match.terms.length ? await searchTerms(match.terms) : [],
+          dish: dishParts && match.dish ? { name: match.dish.name, parts: dishParts } : null,
+        });
       }
       default:
         return NextResponse.json(

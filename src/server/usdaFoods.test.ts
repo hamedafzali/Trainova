@@ -22,3 +22,17 @@ describe("USDA food list", () => {
     expect(new Set(foods.map((f) => f.id)).size).toBe(foods.length);
   });
 });
+
+describe("resolveDishParts", () => {
+  it("maps each ingredient to its best match and drops unmatched ones", async () => {
+    const { resolveDishParts } = await import("./usdaFoods");
+    const parts = await resolveDishParts([
+      { term: "rice white cooked", pct: 70 },
+      { term: "carrots cooked", pct: 20 },
+      { term: "zzzz qqqq", pct: 10 },
+    ]);
+    expect(parts?.length).toBe(2);
+    expect(parts?.[0].pct).toBe(70);
+    expect(parts?.every((p) => p.food.kcal > 0)).toBe(true);
+  });
+});
