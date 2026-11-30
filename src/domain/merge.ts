@@ -58,6 +58,8 @@ const ID_KEYS = [
   "feedback",
   "bodyLog",
   "checkIns",
+  "foodLog",
+  "mealPlans",
 ] as const;
 
 /** Drop every record whose id has a deletion marker (tombstone). */
@@ -111,6 +113,8 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot | null): Snapsh
     feedback: mergeArr(arr(local.feedback), arr(remote.feedback), byId, newer),
     bodyLog: mergeArr(arr(local.bodyLog), arr(remote.bodyLog), byId, newer),
     checkIns: mergeArr(arr(local.checkIns), arr(remote.checkIns), byId, newer),
+    foodLog: mergeArr(arr(local.foodLog), arr(remote.foodLog), byId, newer),
+    mealPlans: mergeArr(arr(local.mealPlans), arr(remote.mealPlans), byId, newer),
     // Keep the earliest marker per id (dedupe only).
     tombstones: mergeArr(arr(local.tombstones), arr(remote.tombstones), byId, preferLocal),
   });

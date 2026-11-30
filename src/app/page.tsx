@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { Bell, Check, Dumbbell, Flame, Play, Plus } from "lucide-react";
+import { Bell, Check, Dumbbell, Flame, Play, Plus, Salad } from "lucide-react";
 import { CoachCard, HeroCard, IconButton, ListCard, ListRow, SectionHeader, StatBand, type Stat } from "@/components/kit";
 import { Landing } from "@/components/Landing";
 import { Onboarding } from "@/components/Onboarding";
@@ -17,6 +17,8 @@ import { calcSetVolume } from "@/domain/volume";
 import { useInstall } from "@/lib/install";
 import { useHydrated, useStore } from "@/lib/store";
 import { useInbox } from "@/lib/useInbox";
+import { useNutritionPlan } from "@/lib/useCoachData";
+import { dayLog } from "@/domain/food";
 import { formatWeight, toDisplay } from "@/lib/units";
 import type { Units } from "@/domain/types";
 
@@ -49,6 +51,8 @@ export default function HomePage() {
   const feedback = useStore((s) => s.feedback);
   const getActiveSession = useStore((s) => s.getActiveSession);
   const startSession = useStore((s) => s.startSession);
+  const foodLog = useStore((s) => s.foodLog);
+  const { plan: nutrition } = useNutritionPlan();
 
   const today = new Date();
   const todayKey = localDayKey(today);
@@ -224,6 +228,24 @@ export default function HomePage() {
         className="[animation-delay:0.3s]"
         text={rec?.reason ?? "Add a program and your coach will plan each session and adapt it to how you train."}
       />
+
+      {nutrition.status !== "off" && (
+        <section className="rise [animation-delay:0.35s]" aria-label="Nutrition">
+          <ListCard>
+            <ListRow
+              href="/nutrition"
+              icon={Salad}
+              tone="accent"
+              title="Nutrition"
+              meta={(() => {
+                const eaten = dayLog(foodLog, todayKey).total.kcal;
+                if (nutrition.status === "ok") return `${eaten} of ${nutrition.targets.targetCalories} kcal today`;
+                return eaten > 0 ? `${eaten} kcal today` : "Log meals and plan your week";
+              })()}
+            />
+          </ListCard>
+        </section>
+      )}
 
       {/* Recent workouts */}
       {stats.recent.length > 0 && (

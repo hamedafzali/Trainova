@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Check, Dumbbell, Flame, Play, Plus } from "lucide-react-native";
+import { Check, Dumbbell, Flame, Play, Plus, Salad } from "lucide-react-native";
 import { recommendToday } from "@/domain/adaptive";
 import { estimateDuration } from "@/domain/duration";
 import { sessionMinutes } from "@/domain/periodStats";
@@ -9,7 +9,9 @@ import { activeSession } from "@/domain/session";
 import { localDayKey, startOfWeek, weekDays, weekStreak } from "@/domain/streak";
 import { label } from "@/domain/taxonomy";
 import { calcSetVolume } from "@/domain/volume";
+import { dayLog } from "@/domain/food";
 import { useStore } from "@/lib/store";
+import { useNutritionPlan } from "@/lib/useCoachData";
 import { formatWeight, toDisplay } from "@/lib/units";
 import type { Units } from "@/domain/types";
 import { Button, Card, CoachCard, HeroCard, ListCard, ListRow, Row, Screen, SectionHeader, StatBand, Txt, type Stat } from "~/ui/kit";
@@ -41,6 +43,8 @@ export default function HomeTab() {
   const feedback = useStore((s) => s.feedback);
   const start = useStartWorkout();
   const startSession = useStore((s) => s.startSession);
+  const foodLog = useStore((s) => s.foodLog);
+  const { plan: nutrition } = useNutritionPlan();
 
   const today = new Date();
   const todayKey = localDayKey(today);
@@ -189,6 +193,23 @@ export default function HomeTab() {
         cta="Ask your coach"
         onPress={() => router.push("/coach")}
       />
+
+      {nutrition.status !== "off" && (
+        <ListCard>
+          <ListRow
+            icon={Salad}
+            tone="accent"
+            title="Nutrition"
+            meta={(() => {
+              const eaten = dayLog(foodLog, todayKey).total.kcal;
+              if (nutrition.status === "ok") return `${eaten} of ${nutrition.targets.targetCalories} kcal today`;
+              return eaten > 0 ? `${eaten} kcal today` : "Log meals and plan your week";
+            })()}
+            onPress={() => router.push("/nutrition")}
+            last
+          />
+        </ListCard>
+      )}
 
       {stats.recent.length > 0 && (
         <View>

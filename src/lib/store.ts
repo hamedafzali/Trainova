@@ -52,6 +52,7 @@ import { blueprintById, buildFromBlueprint } from "@/data/programs";
 import { SCHEMA_VERSION, upgradeWeights } from "@/domain/legacy";
 import { exerciseTypeOf } from "@/domain/exerciseType";
 import { uid } from "./id";
+import type { FoodLogEntry, MealPlan } from "@/domain/food";
 
 const LOCAL_OWNER = "local-user";
 
@@ -97,6 +98,10 @@ export interface TrainovaState {
   bodyLog: BodyweightEntry[];
   /** Daily recovery check-ins, oldest first. */
   checkIns: RecoveryCheckIn[];
+  /** Logged food, oldest first. */
+  foodLog: FoodLogEntry[];
+  /** Weekly meal plans, one per week, newest first. */
+  mealPlans: MealPlan[];
   /** Deletion markers so sync never resurrects removed records. */
   tombstones: Tombstone[];
 
@@ -183,6 +188,13 @@ export interface TrainovaState {
    * is simply cleared.
    */
   resetUserData: (opts?: { forget?: boolean }) => void;
+  /** Log a food; returns the new entry's id. */
+  logFood: (entry: Omit<FoodLogEntry, "id" | "createdAt" | "updatedAt">) => string;
+  updateFoodLog: (id: string, patch: Partial<Pick<FoodLogEntry, "meal" | "grams" | "kcal" | "p" | "c" | "f" | "name">>) => void;
+  removeFoodLog: (id: string) => void;
+  /** Save a week's plan, replacing any plan for the same week. */
+  saveMealPlan: (plan: MealPlan) => void;
+  removeMealPlan: (id: string) => void;
   /** Replace personal data with a previously exported backup. */
   importBackup: (data: Record<string, unknown>) => boolean;
   completeSet: (setId: string) => { newPrs: PersonalRecord["kind"][] };
@@ -228,6 +240,8 @@ export interface TrainovaState {
 const now = () => new Date().toISOString();
 /** About a year of daily check-ins. */
 const MAX_CHECK_INS = 400;
+const MAX_FOOD_LOG = 20_000;
+const MAX_MEAL_PLANS = 8;
 
 const isWarmup = (x: Pick<WorkoutSet, "kind">) => x.kind === "warmup";
 
@@ -301,6 +315,8 @@ export const useStore = create<TrainovaState>()(
       prs: [],
       bodyLog: [],
       checkIns: [],
+      foodLog: [],
+      mealPlans: [],
       tombstones: [],
 
       enterGuest: () => set({ session: { mode: "guest", email: null } }),
@@ -923,6 +939,31 @@ export const useStore = create<TrainovaState>()(
           };
         }),
 
+      logFood: (entry) => {
+        const id = uid();
+        const at = now();
+        set((s) => ({ foodLog: [...s.foodLog, { ...entry, id, createdAt: at, updatedAt: at }].slice(-MAX_FOOD_LOG) }));
+        return id;
+      },
+
+      updateFoodLog: (id, patch) =>
+        set((s) => ({ foodLog: s.foodLog.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: now() } : e)) })),
+
+      removeFoodLog: (id) =>
+        set((s) => ({ foodLog: s.foodLog.filter((e) => e.id !== id), tombstones: tomb(s.tombstones, [id]) })),
+
+      saveMealPlan: (plan) =>
+        set((s) => {
+          const replaced = s.mealPlans.filter((p) => p.weekStart === plan.weekStart && p.id !== plan.id).map((p) => p.id);
+          const mealPlans = [{ ...plan, updatedAt: now() }, ...s.mealPlans.filter((p) => p.id !== plan.id && p.weekStart !== plan.weekStart)]
+            .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+          const dropped = mealPlans.slice(MAX_MEAL_PLANS).map((p) => p.id);
+          return { mealPlans: mealPlans.slice(0, MAX_MEAL_PLANS), tombstones: tomb(s.tombstones, [...replaced, ...dropped]) };
+        }),
+
+      removeMealPlan: (id) =>
+        set((s) => ({ mealPlans: s.mealPlans.filter((p) => p.id !== id), tombstones: tomb(s.tombstones, [id]) })),
+
       resetUserData: (opts) => {
         clearCoachChat();
         set((s) => ({
@@ -934,6 +975,8 @@ export const useStore = create<TrainovaState>()(
                 ...s.sets.map((x) => x.id),
                 ...s.bodyLog.map((x) => x.id),
                 ...s.checkIns.map((x) => x.id),
+                ...s.foodLog.map((x) => x.id),
+                ...s.mealPlans.map((x) => x.id),
                 ...s.exercises.filter((e) => e.owner != null).map((x) => x.id),
                 ...s.devices.filter((d) => d.owner != null).map((x) => x.id),
               ])
@@ -951,6 +994,8 @@ export const useStore = create<TrainovaState>()(
           prs: [],
           bodyLog: [],
           checkIns: [],
+          foodLog: [],
+          mealPlans: [],
         }));
       },
 
@@ -977,6 +1022,8 @@ export const useStore = create<TrainovaState>()(
           prs: list<PersonalRecord>(d.prs),
           bodyLog: list<BodyweightEntry>(d.bodyLog),
           checkIns: list<RecoveryCheckIn>(d.checkIns),
+          foodLog: list<FoodLogEntry>(d.foodLog),
+          mealPlans: list<MealPlan>(d.mealPlans),
           tombstones: list<Tombstone>(d.tombstones),
         }));
         return true;
@@ -1274,6 +1321,8 @@ export const useStore = create<TrainovaState>()(
         prs: s.prs,
         bodyLog: s.bodyLog,
         checkIns: s.checkIns,
+        foodLog: s.foodLog,
+        mealPlans: s.mealPlans,
         tombstones: s.tombstones,
       }),
     }
@@ -1305,6 +1354,8 @@ function migrateV3(s: Record<string, any>): TrainovaState {
     exercises: mergeLibrary(SEED_EXERCISES, [], (s.exercises ?? []) as Exercise[]),
     bodyLog: s.bodyLog ?? [],
     checkIns: s.checkIns ?? [],
+    foodLog: s.foodLog ?? [],
+    mealPlans: s.mealPlans ?? [],
     tombstones: s.tombstones ?? [],
   } as unknown as TrainovaState;
 }

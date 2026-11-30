@@ -1,11 +1,14 @@
-// AI Coach mentor endpoint. Two actions:
+// AI Coach mentor endpoint. Three actions:
 //   - "intro":  a short, number-free motivational line above the (already
 //               client-computed) insight cards.
 //   - "meals":  meal ideas fit to macro targets the server recomputes from
 //               the body stats sent, through the same floors and gates as
 //               the app (src/domain/nutrition.ts). Opted-out or gated users
 //               (minors, pregnancy, medical) never reach the model.
-// The route returns text only, never a training or nutrition figure.
+//   - "meal_plan": a week of food choices (built-in food ids only) behind
+//               the same gates; the client sizes every portion itself.
+// The route returns text or food ids only, never a training or nutrition
+// figure it made up; meal_plan echoes the server-computed targets.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getCoachIntro, getMealIdeas, mealIdeasInputFor, staticMealIdeas, CoachError } from "@/services/ai/coach";
@@ -16,6 +19,8 @@ import { authorizeAiRequest, isAuthorizedAiRequest } from "@/server/aiGuard";
 import { aiConfigured, aiDisabledResponse } from "@/server/aiConfig";
 import { meteredAi } from "@/server/aiRuns";
 import { cached } from "@/lib/cache/cacheMiddleware";
+import { getMealPlanChoices } from "@/services/ai/mealPlan";
+import { DIETS, type Diet } from "@/domain/food";
 import { CACHE_KEYS, CACHE_TTL } from "@/lib/cache/cacheKeys";
 
 /** The nutrition settings in the user's synced profile, if any. */
@@ -68,9 +73,23 @@ export async function POST(request: NextRequest) {
         );
         return NextResponse.json(result);
       }
+      case "meal_plan": {
+        // Same gates as meal ideas: no targets, no plan.
+        const built = mealIdeasInputFor(data, await syncedNutrition(authorization.user.userId));
+        if (!built.ok) return NextResponse.json({ choices: null, nutrition: built.status });
+        const d = (data ?? {}) as { diet?: unknown; note?: unknown };
+        const diet: Diet = DIETS.find((x) => x === d.diet) ?? "any";
+        const note = typeof d.note === "string" ? d.note.slice(0, 200) : "";
+        const choices = await cached(
+          CACHE_KEYS.AI_COACH_MEAL_PLAN(authorization.user.userId, contextHash),
+          () => meteredAi({ userId: authorization.user.userId, task: "coach.meal_plan" }, () => getMealPlanChoices(diet, note)),
+          { ttl: CACHE_TTL.AI_COACH }
+        );
+        return NextResponse.json({ choices, targets: { targetCalories: built.input.targetCalories, proteinG: built.input.proteinG } });
+      }
       default:
         return NextResponse.json(
-          { error: "Invalid action", validActions: ["intro", "meals"] },
+          { error: "Invalid action", validActions: ["intro", "meals", "meal_plan"] },
           { status: 400 }
         );
     }
