@@ -9,7 +9,7 @@ import { useCoachChat, type ChatMessage } from "@/lib/coachChat";
 import { useStore } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { applyTrainerAction, undoTrainerAction } from "@/lib/trainerActions";
-import { currentTrainerContext } from "@/lib/trainerContext";
+import { trainerRequest } from "@/lib/trainerContext";
 import { useTrainingSummary } from "@/lib/useCoachData";
 import { Button, Card, EmptySlot, ListCard, ListRow, PageHeader, Row, Screen, SectionHeader, Txt } from "~/ui/kit";
 import { alpha, radius, usePalette } from "~/ui/theme";
@@ -62,7 +62,7 @@ export default function CoachScreen() {
         .getState()
         .messages.filter((m) => !m.error)
         .map((m) => ({ role: m.role, content: m.content }));
-      const res = await postAi<Reply>("/api/ai/trainer", { context: currentTrainerContext(null), messages: history });
+      const res = await postAi<Reply>("/api/ai/trainer", { ...(await trainerRequest(null)), messages: history });
       add({ role: "assistant", content: res.reply, actions: res.actions, notice: res.notice });
     } catch (e) {
       add({ role: "assistant", content: e instanceof Error ? e.message : "The coach couldn’t answer.", error: true });

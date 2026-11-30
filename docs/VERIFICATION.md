@@ -68,10 +68,12 @@ These are ordered by how much they matter before or soon after release.
 3. **First deploy on Node 22.** The image moved from `node:20-alpine` (past
    end of life) to `node:22-alpine`. CI builds and boots it, but only without
    a database. Watch the first ACM boot for the `[db]` migration line.
-4. **Client-built trainer context.** Trainer chat and review still take a
-   context the client builds. It is parsed, size-capped and validated, but
-   not rebuilt from the synced document as the analyst and exercise coach
-   contexts are.
+4. **Trainer context from the synced log.** Trainer chat and review now
+   build their context on the server from `user_state`
+   (`src/server/trainerContext.ts`), like the analyst and exercise coach.
+   The client pushes its changes first and sends only its day (clamped to
+   within a day of the server's) and what it has open. A push that fails
+   (offline) means the coach sees the last synced log.
 5. **Pages render per request.** The nonce CSP (`src/middleware.ts`) needs a
    fresh nonce on every page, so no page is prerendered. Pages are client
    shells, so the cost is small, but watch response times after deploy.

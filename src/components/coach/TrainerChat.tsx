@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowUp, LogIn, RotateCcw, Sparkles, Trash2, X } from "l
 import { postAi, useAiStatus } from "@/lib/ai";
 import { AiConsentCard } from "@/components/coach/AiConsentCard";
 import { useCoachChat, type ChatMessage } from "@/lib/coachChat";
-import { currentTrainerContext } from "@/lib/trainerContext";
+import { trainerRequest } from "@/lib/trainerContext";
 import type { PageFocus } from "@/lib/pageFocus";
 import type { TrainerAction } from "@/domain/trainer";
 import { ActionCard } from "./ActionCard";
@@ -194,12 +194,12 @@ export function TrainerChat({
     setDraft("");
     setPending(true);
     try {
-      const context = currentTrainerContext(focus?.viewing ?? null);
+      const request = await trainerRequest(focus?.viewing ?? null);
       const history = useCoachChat
         .getState()
         .messages.filter((m) => !m.error)
         .map((m) => ({ role: m.role, content: m.content }));
-      const res = await postAi<Reply>("/api/ai/trainer", { context, messages: history });
+      const res = await postAi<Reply>("/api/ai/trainer", { ...request, messages: history });
       add({ role: "assistant", content: res.reply, actions: res.actions, notice: res.notice });
     } catch (e) {
       add({ role: "assistant", content: e instanceof Error ? e.message : "The coach couldn't answer.", error: true });

@@ -5,7 +5,7 @@ import { CircleCheck, Flame, RefreshCw, Target, Trophy, type LucideIcon } from "
 import { useStore } from "@/lib/store";
 import { postAi, useAiStatus } from "@/lib/ai";
 import { stableHash } from "@/lib/hash";
-import { currentTrainerContext } from "@/lib/trainerContext";
+import { currentTrainerContext, trainerRequest } from "@/lib/trainerContext";
 import { localDayKey } from "@/domain/streak";
 import type { ReviewStatus, TrainerConsistency, TrainerContext, TrainerReview } from "@/domain/trainer";
 import type { TrainingSummary } from "@/domain/coach";
@@ -135,7 +135,7 @@ export function StatusReview({ summary }: { summary?: TrainingSummary } = {}) {
     setLoading(true);
     setError(null);
     try {
-      const review = await postAi<TrainerReview>("/api/ai/review", { context: ctx });
+      const review = await postAi<TrainerReview>("/api/ai/review", await trainerRequest());
       const next: Cached = {
         day: localDayKey(new Date()),
         activity: activityHash(ctx),

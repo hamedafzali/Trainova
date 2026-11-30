@@ -4,13 +4,12 @@ import { aiConfigured } from "@/server/aiConfig";
 import { meteredAi } from "@/server/aiRuns";
 import { getPool } from "@/server/db";
 import { getSessionUser } from "@/server/session";
+import { dayFrom } from "@/server/clientDay";
 import { ANALYST_PERIODS, ANALYST_SCHEMA } from "@/domain/analyst";
 import { analyse, analystInputFromState, type AnalystResult } from "@/services/ai/analyst";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const DAY_MS = 86_400_000;
 
 // One analysis per user, synced-data version, period and day. The data can't
 // change without the version changing, so a hit is always current.
@@ -21,13 +20,6 @@ function remember(key: string, value: AnalystResult) {
   cache.delete(key);
   cache.set(key, value);
   if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!);
-}
-
-/** The client's local day, if it's within a day of the server's; otherwise the server's (UTC). */
-function dayFrom(v: unknown): string {
-  const server = new Date().toISOString().slice(0, 10);
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return server;
-  return Math.abs(Date.parse(`${v}T00:00:00Z`) - Date.parse(`${server}T00:00:00Z`)) <= DAY_MS ? v : server;
 }
 
 /**
