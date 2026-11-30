@@ -52,9 +52,13 @@ import { blueprintById, buildFromBlueprint } from "@/data/programs";
 import { SCHEMA_VERSION, upgradeWeights } from "@/domain/legacy";
 import { exerciseTypeOf } from "@/domain/exerciseType";
 import { uid } from "./id";
+import { createIdbStorage } from "./idbStorage";
 import type { FoodLogEntry, MealPlan } from "@/domain/food";
 
 const LOCAL_OWNER = "local-user";
+
+let idb: StateStorage | null = null;
+const webStorage = () => (idb ??= createIdbStorage(indexedDB));
 
 /** No-op storage used during SSR where window/localStorage is unavailable. */
 const memoryStorage: StateStorage = {
@@ -1303,8 +1307,10 @@ export const useStore = create<TrainovaState>()(
       version: SCHEMA_VERSION,
       migrate: migrateState,
       skipHydration: true,
+      // IndexedDB on the web (room for years of sets); localStorage where there is none, which in the native app
+      // is backed by SQLite.
       storage: createJSONStorage(() =>
-        typeof window !== "undefined" ? window.localStorage : memoryStorage
+        typeof window === "undefined" ? memoryStorage : typeof indexedDB !== "undefined" ? webStorage() : window.localStorage
       ),
       partialize: (s) => ({
         session: s.session,
@@ -1481,14 +1487,26 @@ function migrateV2(s: Record<string, any>): Record<string, any> {
   };
 }
 
+let hydration: Promise<void> | null = null;
+
+/** Loads the saved log once per page load. Loading is async (IndexedDB), and loading again later could replace changes made meanwhile. */
+export function hydrateStore(): Promise<void> {
+  return (hydration ??= Promise.resolve(useStore.persist.rehydrate()).catch((e) => console.warn("Loading failed:", e)));
+}
+
 /**
- * Rehydrates the persisted store on the client and reports when it's ready.
+ * Loads the persisted store on the client and reports when it's ready.
  */
 export function useHydrated(): boolean {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    void useStore.persist.rehydrate();
-    setHydrated(true);
+    let live = true;
+    void hydrateStore().then(() => {
+      if (live) setHydrated(true);
+    });
+    return () => {
+      live = false;
+    };
   }, []);
   return hydrated;
 }

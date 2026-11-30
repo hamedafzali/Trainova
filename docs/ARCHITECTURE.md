@@ -13,7 +13,7 @@ explains why sessions have an explicit `status`, and is kept for history.
 |---|---|
 | App | Next.js 15.5 (App Router, standalone output), React 19, TypeScript |
 | Styling | Tailwind with CSS-variable tokens (see `docs/DESIGN_SYSTEM.md`) |
-| Client state | Zustand, persisted to `localStorage` under `trainova-2026-06` |
+| Client state | Zustand, persisted under `trainova-2026-06`: IndexedDB on the web (`src/lib/idbStorage.ts`), SQLite-backed localStorage in the native app |
 | Server data | Postgres 16 (`pg`), schema migrated at boot |
 | Cache / limits | Redis (`ioredis`), with an in-process fallback when it is down |
 | AI | Mistral (`@mistralai/mistralai`), see `docs/AI.md` |

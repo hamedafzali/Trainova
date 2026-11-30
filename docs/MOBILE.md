@@ -13,11 +13,11 @@ before each step.
 - **Phone-first layout:** a 5-tab bottom bar, safe-area insets on bars and
   sheets, 44 px touch targets, haptics through `navigator.vibrate` (Android
   only), and a full-screen live workout.
-- **Data:** stored in `localStorage`. An account syncs it.
+- **Data:** stored in IndexedDB on the device. An account syncs it.
 
 Current limits:
 
-- **iOS storage:** iOS Safari may evict `localStorage` for sites that go
+- **iOS storage:** iOS Safari may evict site storage for sites that go
   unused for weeks, unless the app was added to the Home Screen. A guest
   with no account can lose data that way.
 - **No push:** rest timers and reminders work only while the app is open.
@@ -33,9 +33,11 @@ Current limits:
 2. **Durable storage (done):** guests with a workout ask the browser to keep
    the site's storage (`src/lib/durableStorage.ts`); Profile → Your data
    shows the result and offers "Keep my data".
-3. **Larger local store:** move the store from `localStorage` to IndexedDB
-   (Zustand persist with an async storage). The current ~5 MB ceiling is the
-   limit for years of sets.
+3. **Larger local store (done):** on the web the store lives in IndexedDB
+   (`src/lib/idbStorage.ts`). On first load the localStorage copy moves
+   over and is removed once IndexedDB has it; where IndexedDB can't be
+   opened, it stays in localStorage. The native app keeps its SQLite-backed
+   localStorage. Accounts still sync at most 5 MB (`PUT /api/state`).
 4. **Wake lock (done):** the screen stays on during a live workout
    (`src/lib/wakeLock.ts` on the web where the Wake Lock API exists;
    `expo-keep-awake` in the native app).
