@@ -26,4 +26,17 @@ describe("parseFoodMatch", () => {
     expect(parseFoodMatch('{"terms":["x y"],"dish":{"name":"Salad 400 kcal","parts":[{"term":"lettuce","pct":50},{"term":"oil","pct":50}]}}')?.dish).toBeNull();
     expect(parseFoodMatch('{"terms":["x y"],"dish":{"name":"Salad","parts":[{"term":"lettuce","pct":100}]}}')?.dish).toBeNull();
   });
+  it("finds the JSON among other text, fences and extra objects", () => {
+    const dish = '{"terms":["rice white cooked"],"dish":{"name":"Carrot rice","parts":[{"term":"rice white cooked","pct":80},{"term":"carrots cooked","pct":20}]}}';
+    expect(parseFoodMatch("```json\n" + dish + "\n```\nNote: shares vary {roughly}.")?.dish?.parts).toHaveLength(2);
+    expect(parseFoodMatch('Example {"a":1} then ' + dish)?.terms).toEqual(["rice white cooked"]);
+    expect(parseFoodMatch('{"terms":["a {b} c"],"dish":null}')).toEqual({ terms: [], dish: null });
+  });
+  it("still uses the terms when the JSON is cut off", () => {
+    expect(parseFoodMatch('{"terms":["rice white cooked","carrots cooked"],"dish":{"name":"Carrot rice","parts":[{"term":"rice')).toEqual({
+      terms: ["rice white cooked", "carrots cooked"],
+      dish: null,
+    });
+    expect(parseFoodMatch('{"dish":{"name":')).toBeNull();
+  });
 });

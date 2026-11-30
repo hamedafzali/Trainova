@@ -52,15 +52,49 @@ function parseDish(raw: unknown): DishSpec | null {
   return parts.length >= 2 ? { name, parts } : null;
 }
 
-/** Validated search terms (and dish, if any) from the model's reply, or null when it isn't usable. */
+/** Each balanced top-level {...} in the text, in order (braces inside strings are skipped). */
+function jsonObjects(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') {
+      if (depth > 0) inStr = true;
+    } else if (ch === "{") {
+      if (depth++ === 0) start = i;
+    } else if (ch === "}" && depth > 0 && --depth === 0) {
+      out.push(text.slice(start, i + 1));
+    }
+  }
+  return out;
+}
+
+/**
+ * Validated search terms (and dish, if any) from the model's reply, or null when it isn't usable. Tolerates code fences
+ * and text around the JSON; if the JSON itself is broken (cut off, a stray comma) the "terms" list is still used.
+ */
 export function parseFoodMatch(text: string): FoodMatch | null {
-  const json = text.match(/\{[\s\S]*\}/)?.[0];
-  if (!json) return null;
+  for (const json of jsonObjects(text)) {
+    try {
+      const parsed = JSON.parse(json) as { terms?: unknown; dish?: unknown };
+      if (!Array.isArray(parsed.terms)) continue;
+      const terms = [...new Set(parsed.terms.map(cleanTerm).filter((t): t is string => t !== null))].slice(0, 3);
+      return { terms, dish: parseDish(parsed.dish) };
+    } catch {
+      // try the next object, then the salvage below
+    }
+  }
+  const list = text.match(/"terms"\s*:\s*(\[[^\]]*\])/)?.[1];
+  if (!list) return null;
   try {
-    const parsed = JSON.parse(json) as { terms?: unknown; dish?: unknown };
-    if (!Array.isArray(parsed.terms)) return null;
-    const terms = [...new Set(parsed.terms.map(cleanTerm).filter((t): t is string => t !== null))].slice(0, 3);
-    return { terms, dish: parseDish(parsed.dish) };
+    const raw = JSON.parse(list) as unknown[];
+    const terms = [...new Set(raw.map(cleanTerm).filter((t): t is string => t !== null))].slice(0, 3);
+    return terms.length ? { terms, dish: null } : null;
   } catch {
     return null;
   }
@@ -77,7 +111,7 @@ export async function getFoodMatch(query: string): Promise<FoodMatch | null> {
         { role: "user", content: `Food: "${clean}"` },
       ],
       temperature: 0,
-      maxTokens: 300,
+      maxTokens: 500,
     });
     const content = response.choices?.[0]?.message?.content;
     const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => ((c as { text?: string }).text ?? "")).join("") : "";
