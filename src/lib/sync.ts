@@ -22,6 +22,8 @@ const SYNC_KEYS = [
   "prs",
   "bodyLog",
   "checkIns",
+  "foodLog",
+  "mealPlans",
   "tombstones",
 ] as const;
 

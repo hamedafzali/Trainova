@@ -18,6 +18,8 @@ const RECORD_ARRAYS = {
   prs: 20_000,
   bodyLog: 20_000,
   checkIns: 5_000,
+  foodLog: 20_000,
+  mealPlans: 50,
   audit: 50_000,
   planChanges: 1_000,
 } as const;
@@ -97,6 +99,18 @@ export function validateSnapshot(data: unknown): SnapshotIssue[] {
         if (!finiteIn(rec.durationMin, 0, 1_440)) add(`sets[${i}].durationMin`, "out of range");
       }
       if (key === "bodyLog" && !finiteIn(rec.weightKg, 20, 400)) add(`bodyLog[${i}].weightKg`, "out of range");
+      if (key === "foodLog") {
+        if (typeof rec.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) add(`foodLog[${i}].date`, "must be YYYY-MM-DD");
+        if (!["breakfast", "lunch", "dinner", "snack"].includes(rec.meal as string)) add(`foodLog[${i}].meal`, "unknown meal");
+        if (typeof rec.name !== "string" || rec.name.length > 120) add(`foodLog[${i}].name`, "must be text up to 120 characters");
+        if (!finiteIn(rec.grams, 0, 3_000)) add(`foodLog[${i}].grams`, "out of range");
+        if (!(typeof rec.kcal === "number" && finiteIn(rec.kcal, 0, 5_000))) add(`foodLog[${i}].kcal`, "out of range");
+        for (const k of ["p", "c", "f"] as const) if (!finiteIn(rec[k], 0, 500)) add(`foodLog[${i}].${k}`, "out of range");
+      }
+      if (key === "mealPlans") {
+        if (!Array.isArray(rec.days) || rec.days.length > 7) add(`mealPlans[${i}].days`, "must be up to 7 days");
+        if (!finiteIn(rec.targetCalories, 0, 10_000)) add(`mealPlans[${i}].targetCalories`, "out of range");
+      }
       if (key === "checkIns") {
         for (const k of ["sleep", "energy", "soreness", "stress"] as const) {
           if (!(Number.isInteger(rec[k]) && finiteIn(rec[k], 1, 5))) add(`checkIns[${i}].${k}`, "must be 1–5");

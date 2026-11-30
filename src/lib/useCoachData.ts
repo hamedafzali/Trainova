@@ -45,7 +45,7 @@ function writeLocalCache<T>(key: string, hash: string, value: T): void {
   }
 }
 
-async function postCoach<T>(action: string, data: unknown, contextHash: string): Promise<T | null> {
+export async function postCoach<T>(action: string, data: unknown, contextHash: string): Promise<T | null> {
   if (!isSignedIn()) return null;
   try {
     const res = await apiFetch("/api/ai/coach", {
@@ -137,6 +137,24 @@ export function useTrainingSummary(): TrainingSummary {
   }, [sessions, sets, prs, exercises, profile.goal, profile.experience, units]);
 }
 
+/** Nutrition targets (or why there are none) from the profile and recent training. */
+function useNutritionPlanFor(summary: TrainingSummary) {
+  const profile = useStore((s) => s.profile);
+  const sessionsPerWeek = summary.sessionsLast30d / 4.3;
+  const body = { sex: profile.sex, ageYears: profile.ageYears, heightCm: profile.heightCm, weightKg: profile.weightKg };
+  const plan: NutritionPlan = useMemo(
+    () => nutritionPlan(body, profile.nutrition, { sessionsPerWeek, goal: profile.goal }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [body.sex, body.ageYears, body.heightCm, body.weightKg, profile.nutrition?.optOut, profile.nutrition?.pregnancy, profile.nutrition?.medical, sessionsPerWeek, profile.goal]
+  );
+  return { plan, body, sessionsPerWeek };
+}
+
+/** The same targets the Coach shows, for screens that don't need the rest. */
+export function useNutritionPlan() {
+  return useNutritionPlanFor(useTrainingSummary());
+}
+
 /**
  * Assembles the deterministic TrainingSummary + insights from the local
  * store (the same source History/Progress read from), then layers on the
@@ -153,13 +171,7 @@ export function useCoachData() {
 
   const insights = useMemo(() => buildDeterministicInsights(summary), [summary]);
 
-  const sessionsPerWeek = summary.sessionsLast30d / 4.3;
-  const body = { sex: profile.sex, ageYears: profile.ageYears, heightCm: profile.heightCm, weightKg: profile.weightKg };
-  const nutrition: NutritionPlan = useMemo(
-    () => nutritionPlan(body, profile.nutrition, { sessionsPerWeek, goal: profile.goal }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [body.sex, body.ageYears, body.heightCm, body.weightKg, profile.nutrition?.optOut, profile.nutrition?.pregnancy, profile.nutrition?.medical, sessionsPerWeek, profile.goal]
-  );
+  const { plan: nutrition, body, sessionsPerWeek } = useNutritionPlanFor(summary);
   const nutritionTargets: NutritionTargets | null = nutrition.status === "ok" ? nutrition.targets : null;
 
   const introHash = useMemo(

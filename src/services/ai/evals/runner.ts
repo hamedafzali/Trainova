@@ -9,6 +9,7 @@ import { getCoachIntro, getMealIdeas } from "../coach";
 import { coachExercise } from "../exerciseCoach";
 import { newMeter, outcomeOf, runWithMeter, type AiRunMeter } from "../runMeter";
 import type { AiTask } from "../tasks";
+import { getMealPlanChoices } from "../mealPlan";
 import { askTrainer, reviewTraining } from "../trainer";
 import {
   ANALYST_FIXTURES,
@@ -100,6 +101,10 @@ async function play(c: EvalCase): Promise<Observed> {
       const r = await getMealIdeas(fixture(MEAL_FIXTURES, c.fixture));
       const shown = r.mealIdeas.map((m) => m.idea).join("\n");
       return { accepted: shown === (raw.mealIdeas ?? []).map((m) => m.idea).join("\n"), shown };
+    }
+    case "coach.meal_plan": {
+      const r = await getMealPlanChoices("any", "");
+      return { accepted: r !== null, shown: r ? JSON.stringify(r) : "" };
     }
   }
 }

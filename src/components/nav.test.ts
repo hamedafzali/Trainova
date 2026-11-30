@@ -9,6 +9,7 @@ describe("navigation", () => {
   it("maps sub-pages to their tab on phones", () => {
     expect(activeHref(MOBILE_TABS, "/")).toBe("/");
     expect(activeHref(MOBILE_TABS, "/coach")).toBe("/");
+    expect(activeHref(MOBILE_TABS, "/nutrition")).toBe("/");
     expect(activeHref(MOBILE_TABS, "/programs/abc")).toBe("/programs");
     expect(activeHref(MOBILE_TABS, "/calendar")).toBe("/programs");
     expect(activeHref(MOBILE_TABS, "/templates/t1")).toBe("/templates");
@@ -23,6 +24,7 @@ describe("navigation", () => {
     expect(activeHref(items, "/exercises/bench")).toBe("/exercises");
     expect(activeHref(items, "/history/x")).toBe("/history");
     expect(activeHref(items, "/coach")).toBe("/coach");
+    expect(activeHref(items, "/nutrition")).toBe("/nutrition");
     expect(activeHref(items, "/calendar")).toBe("/programs");
     expect(activeHref(items, "/templates/t1")).toBe("/templates");
     // A prefix that only shares characters doesn't match.

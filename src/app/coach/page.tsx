@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useHydrated } from "@/lib/store";
 import { useCoachData } from "@/lib/useCoachData";
 import { CoachInsightCard } from "@/components/CoachInsightCard";
@@ -62,6 +63,11 @@ export default function CoachPage() {
               mealIdeas={mealIdeas}
               mealsLoading={mealsLoading}
             />
+            {nutrition.status !== "off" && (
+              <Link href="/nutrition" className="btn-secondary mt-3 w-full">
+                Food log and meal plan
+              </Link>
+            )}
           </div>
         </aside>
       </div>

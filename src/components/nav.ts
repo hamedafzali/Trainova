@@ -6,6 +6,7 @@ import {
   History,
   Home,
   ListChecks,
+  Salad,
   User,
   type LucideIcon,
 } from "lucide-react";
@@ -18,7 +19,7 @@ export interface NavItem {
   also?: string[];
 }
 
-export const HOME: NavItem = { href: "/", label: "Home", icon: Home, also: ["/coach", "/inbox"] };
+export const HOME: NavItem = { href: "/", label: "Home", icon: Home, also: ["/coach", "/inbox", "/nutrition"] };
 /** Plan: the programme you follow and its calendar. */
 export const PLAN: NavItem = { href: "/programs", label: "Plan", icon: ClipboardList, also: ["/calendar"] };
 /** Workouts: the workouts you can start, live sessions and past workouts. */
@@ -32,14 +33,16 @@ export const EXERCISES: NavItem = { href: "/exercises", label: "Exercises", icon
 export const PROGRESS: NavItem = { href: "/progress", label: "Progress", icon: ChartColumnIncreasing };
 export const HISTORY: NavItem = { href: "/history", label: "History", icon: History };
 export const COACH: NavItem = { href: "/coach", label: "AI Coach", icon: Brain };
+/** Nutrition: food log, weekly meal plan and targets. */
+export const NUTRITION: NavItem = { href: "/nutrition", label: "Nutrition", icon: Salad };
 export const PROFILE: NavItem = { href: "/profile", label: "Profile", icon: User };
 
-/** Bottom tab bar (phones): the five top-level destinations. The coach is reached from Home. */
+/** Bottom tab bar (phones): the five top-level destinations. The coach and nutrition are reached from Home. */
 export const MOBILE_TABS: NavItem[] = [HOME, PLAN, WORKOUTS, PROGRESS, PROFILE];
 
 /** Sidebar (tablet/desktop): the same destinations, with their main sub-pages. */
 export function sidebarItems(): NavItem[] {
-  return [{ ...HOME, also: undefined }, PLAN, WORKOUTS, EXERCISES, HISTORY, PROGRESS, COACH, PROFILE];
+  return [{ ...HOME, also: undefined }, PLAN, WORKOUTS, EXERCISES, HISTORY, PROGRESS, COACH, NUTRITION, PROFILE];
 }
 
 function matchLength(item: NavItem, path: string): number {
