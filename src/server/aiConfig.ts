@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
+import { providerChain } from "@/services/ai/providers";
 
 /**
- * AI is a runtime switch: it is on whenever the server has a Mistral key
- * (set in the deployment's environment, e.g. ACM project settings). No
- * rebuild is needed to turn it on or off.
+ * AI is a runtime switch: it is on whenever the server has a key for at least
+ * one AI provider (Gemini, Groq or Mistral; see services/ai/providers.ts), set
+ * in the deployment's environment, e.g. ACM project settings. No rebuild is
+ * needed to turn it on or off.
  */
 export function aiConfigured(): boolean {
-  const key = process.env.MISTRAL_API_KEY?.trim() ?? "";
-  // Copied-over example values ("your-mistral-api-key-here") don't count.
-  return key.length >= 20 && !/^your[-_]|placeholder|changeme|example/i.test(key);
+  return providerChain().length > 0;
 }
 
 export function aiDisabledResponse(): NextResponse {

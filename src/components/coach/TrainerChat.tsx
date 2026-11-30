@@ -238,7 +238,7 @@ export function TrainerChat({
       <Shell {...shell}>
         <p className="text-sm text-inkSoft">
           The AI coach isn&apos;t switched on for this server. Your insights below are still calculated from your
-          training — ask whoever runs this Trainova to add a Mistral API key to enable chat.
+          training — ask whoever runs this Trainova to add an AI provider key (Gemini, Groq or Mistral) to enable chat.
         </p>
       </Shell>
     );

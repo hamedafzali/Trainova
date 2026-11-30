@@ -26,6 +26,15 @@ services:
       # Optional: Mistral model to try first (e.g. open-mistral-nemo). Empty =
       # automatic: best model the key can use, skipping ones out of quota.
       - MISTRAL_MODEL=${MISTRAL_MODEL:-}
+      # Optional: more AI providers with free tiers. Each one with a key is used,
+      # Gemini first, then Groq, then Mistral; a provider that is rate limited or
+      # refuses is skipped and the next one answers. LLM_PROVIDERS sets the order
+      # (e.g. gemini,groq,mistral); empty = every provider that has a key.
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-}
+      - GROQ_MODEL=${GROQ_MODEL:-}
+      - LLM_PROVIDERS=${LLM_PROVIDERS:-}
       # Optional: SMTP for password-reset emails + public URL for the reset link.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}

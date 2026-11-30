@@ -1,4 +1,5 @@
-// Mistral client plus model selection.
+// Mistral client plus model selection. chatComplete is the one entry point for
+// every AI call: it tries Gemini and Groq too, when they have keys (providers.ts).
 //
 // Which models a key may call depends on its subscription tier (the free tier
 // rejects mistral-large with 403 "tier_not_allowed"). Rather than hard-coding
@@ -19,6 +20,7 @@
 
 import { Mistral } from "@mistralai/mistralai";
 import { currentRun } from "./runMeter";
+import { compatComplete, isResting, providerChain, rest, restFor, type CompatRequest, type Provider } from "./providers";
 import { pinnedModel, TIER_MODELS, type AiTier } from "./tasks";
 
 let client: Mistral | null = null;
@@ -89,21 +91,47 @@ const MAX_RATE_RETRIES = 1;
 type CompleteRequest = Omit<Parameters<Mistral["chat"]["complete"]>[0], "model">;
 type CompleteOptions = Parameters<Mistral["chat"]["complete"]>[1];
 
-/** chat.complete on the best model this key may use for the current task's tier. Rethrows other errors. */
-export async function chatComplete(req: CompleteRequest, opts?: CompleteOptions) {
+type CompleteResponse = Awaited<ReturnType<Mistral["chat"]["complete"]>>;
+
+/**
+ * One chat completion on the first provider in the chain (providers.ts: Gemini, Groq, Mistral) that answers. A
+ * provider that is rate limited, refuses (no budget, bad key) or is down is skipped for a while and the next is
+ * tried; the last error is rethrown when none answers. On Mistral, the best model the key may use for the task's tier.
+ */
+export async function chatComplete(req: CompleteRequest, opts?: CompleteOptions): Promise<CompleteResponse> {
   const run = currentRun();
-  try {
-    const { res, model } = await completeOnBestModel(run?.tier ?? "deep", req, opts);
-    if (run) {
-      run.model = model;
-      run.inputTokens += res.usage?.promptTokens ?? 0;
-      run.outputTokens += res.usage?.completionTokens ?? 0;
+  const chain = providerChain();
+  // No key at all: Mistral, which reports the missing key as before.
+  const all: Provider[] = chain.length ? chain : ["mistral"];
+  const ready = all.filter((p) => !isResting(p));
+  let lastError: unknown;
+  for (const p of ready.length ? ready : all) {
+    try {
+      let res: CompleteResponse;
+      let model: string;
+      if (p === "mistral") {
+        ({ res, model } = await completeOnBestModel(run?.tier ?? "deep", req, opts));
+      } else {
+        if (run) run.calls++;
+        const out = await compatComplete(p, req as CompatRequest, opts?.timeoutMs ?? undefined);
+        res = out.res as unknown as CompleteResponse;
+        model = out.model;
+      }
+      if (run) {
+        run.model = model;
+        run.inputTokens += res.usage?.promptTokens ?? 0;
+        run.outputTokens += res.usage?.completionTokens ?? 0;
+      }
+      return res;
+    } catch (e) {
+      lastError = e;
+      const ms = restFor(e);
+      if (ms > 0) rest(p, ms);
+      if (all.length > 1) console.warn(`[ai] ${p} failed, trying the next provider: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`);
     }
-    return res;
-  } catch (e) {
-    if (run) run.errorCode = isRateLimited(e) ? "RATE_LIMITED" : "UNAVAILABLE";
-    throw e;
   }
+  if (run) run.errorCode = isRateLimited(lastError) ? "RATE_LIMITED" : "UNAVAILABLE";
+  throw lastError;
 }
 
 async function completeOnBestModel(tier: AiTier, req: CompleteRequest, opts?: CompleteOptions) {
