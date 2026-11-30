@@ -116,6 +116,28 @@ export function parseTrainerContext(raw: unknown): TrainerContext | null {
       ) ?? "weight_reps",
     })),
     readiness: parseReadiness(r.readiness),
+    nutrition: parseNutrition(r.nutrition),
+  };
+}
+
+function parseNutrition(raw: unknown): TrainerContext["nutrition"] {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(Math.max(v, 0), max)) : 0);
+  const opt = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(Math.min(v, max)) : null);
+  const daysLogged = num(r.daysLogged, 7);
+  const todayKcal = num(r.todayKcal, 10_000);
+  if (daysLogged === 0 && todayKcal === 0) return null;
+  return {
+    daysLogged,
+    avgKcal: num(r.avgKcal, 10_000),
+    avgProteinG: num(r.avgProteinG, 1_000),
+    avgCarbG: num(r.avgCarbG, 2_000),
+    avgFatG: num(r.avgFatG, 1_000),
+    todayKcal,
+    todayProteinG: num(r.todayProteinG, 1_000),
+    targetKcal: opt(r.targetKcal, 10_000),
+    targetProteinG: opt(r.targetProteinG, 1_000),
   };
 }
 

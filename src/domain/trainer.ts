@@ -16,6 +16,8 @@ import { exerciseTypeOf } from "./exerciseType";
 import { matchExercise } from "./exerciseMatch";
 import { localDayKey, startOfWeek, weekDays, weekStreak } from "./streak";
 import { muscleReadiness, readinessEstimate, type ReadinessBand } from "./recovery";
+import { sumMacros, type FoodLogEntry } from "./food";
+import { nutritionPlan } from "./nutrition";
 
 // The AI trainer sees a compact snapshot of the user's plans and recent
 // training (built on the client from the local store) and may answer with a
@@ -87,6 +89,24 @@ export interface TrainerContext {
   catalogue: CatalogueEntry[];
   /** Today's readiness estimate (Progress → Body); null when not sent. */
   readiness: TrainerReadiness | null;
+  /** The food diary, summarised; null when nothing was logged or nutrition guidance is off or gated. */
+  nutrition: TrainerNutrition | null;
+}
+
+/** What they ate: averages over the days they logged in the last week, never single foods. */
+export interface TrainerNutrition {
+  /** Days with any food logged, of the 7 days before today. */
+  daysLogged: number;
+  avgKcal: number;
+  avgProteinG: number;
+  avgCarbG: number;
+  avgFatG: number;
+  /** Logged so far today (the day isn't over). */
+  todayKcal: number;
+  todayProteinG: number;
+  /** The app's daily targets; null when it has no body stats to compute them. */
+  targetKcal: number | null;
+  targetProteinG: number | null;
 }
 
 export interface TrainerReadiness {
@@ -141,6 +161,7 @@ export function buildTrainerContext(input: {
   nextTemplateId: string | null;
   viewing?: string | null;
   checkIns?: RecoveryCheckIn[];
+  foodLog?: FoodLogEntry[];
 }): TrainerContext {
   const { units, exercises } = input;
   const byId = new Map(exercises.map((e) => [e.id, e]));
@@ -246,6 +267,59 @@ export function buildTrainerContext(input: {
       type: exerciseTypeOf(e),
     })),
     readiness: { band: est.band, confidence: est.confidence, factors: est.factors.map((f) => f.label) },
+    nutrition: trainerNutrition(input),
+  };
+}
+
+const NUTRITION_DAYS = 7;
+
+/**
+ * The last week of the food diary as averages over the days that have entries, plus today so far and the app's
+ * targets. Null when nothing was logged, or when nutrition guidance is switched off or gated (under 18, pregnancy,
+ * a medical condition or a history of disordered eating): then the coach doesn't see what they eat at all.
+ */
+export function trainerNutrition(input: {
+  now: Date;
+  profile: UserProfile;
+  sessions: WorkoutSession[];
+  foodLog?: FoodLogEntry[];
+}): TrainerNutrition | null {
+  const log = input.foodLog ?? [];
+  if (log.length === 0) return null;
+  const p = input.profile;
+  const since30 = localDayKey(new Date(input.now.getFullYear(), input.now.getMonth(), input.now.getDate() - 30));
+  const sessions30 = input.sessions.filter((s) => s.status === "completed" && s.date >= since30).length;
+  const plan = nutritionPlan(
+    { sex: p.sex, ageYears: p.ageYears, heightCm: p.heightCm, weightKg: p.weightKg },
+    p.nutrition,
+    { sessionsPerWeek: sessions30 / 4.3, goal: p.goal },
+  );
+  if (plan.status === "off" || plan.status === "gated") return null;
+
+  const today = localDayKey(input.now);
+  const past = new Set(
+    Array.from({ length: NUTRITION_DAYS }, (_, i) =>
+      localDayKey(new Date(input.now.getFullYear(), input.now.getMonth(), input.now.getDate() - 1 - i)),
+    ),
+  );
+  const byDay = new Map<string, FoodLogEntry[]>();
+  for (const e of log) if (past.has(e.date)) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+  const todayTotal = sumMacros(log.filter((e) => e.date === today));
+  if (byDay.size === 0 && todayTotal.kcal === 0) return null;
+
+  const days = [...byDay.values()].map(sumMacros);
+  const avg = (k: "kcal" | "p" | "c" | "f") => (days.length ? Math.round(days.reduce((a, d) => a + d[k], 0) / days.length) : 0);
+  const targets = plan.status === "ok" ? plan.targets : null;
+  return {
+    daysLogged: days.length,
+    avgKcal: avg("kcal"),
+    avgProteinG: avg("p"),
+    avgCarbG: avg("c"),
+    avgFatG: avg("f"),
+    todayKcal: todayTotal.kcal,
+    todayProteinG: Math.round(todayTotal.p),
+    targetKcal: targets?.targetCalories ?? null,
+    targetProteinG: targets?.proteinG ?? null,
   };
 }
 

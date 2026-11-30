@@ -22,5 +22,6 @@ export function currentTrainerContext(viewing: string | null = null): TrainerCon
     nextTemplateId: rec?.templateId ?? null,
     viewing,
     checkIns: st.checkIns,
+    foodLog: st.foodLog,
   });
 }

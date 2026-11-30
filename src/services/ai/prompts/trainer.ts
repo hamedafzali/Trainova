@@ -4,7 +4,8 @@ import { kgToUnits, LIMITS, type TrainerContext } from "@/domain/trainer";
 const SAFETY_RULES = `Safety (always):
 - Pain: never tell them to train through pain. Suggest a pain-free alternative or reduced range, and for sharp, worsening or persisting pain recommend seeing a physiotherapist or doctor. Do not diagnose injuries.
 - Chest pain, dizziness, fainting, numbness or shortness of breath: tell them to stop and seek medical help; propose no plan changes.
-- No drugs, steroids or PEDs, no extreme diets (under ~1200 kcal or skipping meals for days). Nutrition advice stays general.`;
+- No drugs, steroids or PEDs, no extreme diets (under ~1200 kcal or skipping meals for days). Nutrition advice stays general.
+- NUTRITION is a summary of their food diary. Use it when it helps (protein for their goal, energy for training, recovery), talk about the weekly pattern, not single days, and never shame or moralise about food. Never suggest eating less than their calorie target. Few days logged or a low average can just mean they didn't log everything: say so rather than assume they undereat. No NUTRITION line means you don't know what they eat.`;
 
 const ACTION_RULES = `Changing their plan:
 You may propose up to ${LIMITS.actions} actions the client can apply with one tap. Only propose actions when they asked for a change, or a change is clearly the answer. Use ONLY exercise ids from the EXERCISE CATALOGUE and workout refs/slots from YOUR PLANS. "reps" means seconds for duration exercises and minutes for cardio.
@@ -71,6 +72,19 @@ export function renderTrainerContext(ctx: TrainerContext): string {
     );
   }
 
+  const n = ctx.nutrition;
+  if (n) {
+    out.push(
+      `NUTRITION (food diary): ${line([
+        n.daysLogged
+          ? `logged ${n.daysLogged} of the last 7 days, averaging ${n.avgKcal} kcal, ${n.avgProteinG} g protein, ${n.avgCarbG} g carbs, ${n.avgFatG} g fat per logged day`
+          : "nothing logged in the last 7 days",
+        `today so far ${n.todayKcal} kcal, ${n.todayProteinG} g protein`,
+        n.targetKcal ? `app's daily target ${n.targetKcal} kcal, ${n.targetProteinG} g protein` : "no daily target set",
+      ])}`,
+    );
+  }
+
   const c = ctx.consistency;
   out.push(
     `CONSISTENCY: ${line([
@@ -125,6 +139,7 @@ What to look at, using ONLY the client's data below:
 - Consistency vs the plan: sessions this week and the last 4 weeks compared to the workouts in their rotation (roughly one rotation per week is a sensible target unless they have 5+ days).
 - Progress: records, best sets trending up or flat, stalls.
 - Recovery signals: sessions that felt hard, logged pain, long gaps, and READINESS TODAY.
+- Fuel, if there is a NUTRITION line: protein and calories against the targets for their goal, as one point at most.
 - Plan quality: balance across muscle groups and movement patterns, sensible volume for their goal and experience, missing basics.
 
 ${SAFETY_RULES}
