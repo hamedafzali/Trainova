@@ -55,3 +55,31 @@ describe("buildBackup", () => {
     expect((restored.sets as WorkoutSet[])[0].actualWeight).toBe(60);
   });
 });
+
+describe("full backup", () => {
+  it("carries everything the store keeps except the session", async () => {
+    const { BACKUP_KEYS } = await import("./backup");
+    const { useStore } = await import("./store");
+    const kept = Object.keys(useStore.persist.getOptions().partialize!(useStore.getState()) as object).filter((k) => k !== "session");
+    expect([...BACKUP_KEYS].sort()).toEqual(kept.sort());
+  });
+
+  it("round-trips the food diary and check-ins, and an older backup keeps them", async () => {
+    const { backupSource, buildBackup } = await import("./backup");
+    const { useStore } = await import("./store");
+    const entry = { id: "f1", date: "2026-11-30", meal: "lunch", name: "Plums", foodId: null, grams: 100, kcal: 46, p: 1, c: 11, f: 0 };
+    useStore.setState({ foodLog: [entry] as never, checkIns: [{ id: "c1", date: "2026-11-30" }] as never });
+    const file = JSON.parse(JSON.stringify(buildBackup(backupSource(useStore.getState()), 99)));
+    expect(file.foodLog).toHaveLength(1);
+    useStore.setState({ foodLog: [], checkIns: [] });
+    expect(useStore.getState().importBackup(file)).toBe(true);
+    expect(useStore.getState().foodLog).toHaveLength(1);
+    expect(useStore.getState().checkIns).toHaveLength(1);
+
+    const older = { ...file };
+    delete older.foodLog;
+    delete older.checkIns;
+    expect(useStore.getState().importBackup(older)).toBe(true);
+    expect(useStore.getState().foodLog).toHaveLength(1);
+  });
+});

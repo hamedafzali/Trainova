@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { ChevronRight, Download, FileSpreadsheet, LogOut, Share, Shield, Smartphone, Trash2, Upload, Users, X } from "lucide-react";
+import { ChevronRight, Download, FileSpreadsheet, LogOut, Share, Shield, ShieldCheck, Smartphone, Trash2, Upload, Users, X } from "lucide-react";
 import { useHydrated, useStore } from "@/lib/store";
 import { signOut } from "@/lib/auth";
 import { SIGN_IN_PATH } from "@/lib/paths";
@@ -24,11 +24,12 @@ import { Stepper } from "@/components/Stepper";
 import { CardSkeleton } from "@/components/Skeleton";
 import { PageHeader } from "@/components/kit";
 import { Segmented } from "@/components/ui/Segmented";
-import { buildBackup, buildSetsCsv, download } from "@/lib/backup";
+import { backupSource, buildBackup, buildSetsCsv, download } from "@/lib/backup";
 import { localDayKey } from "@/domain/streak";
 import { formatWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { toast } from "@/lib/toast";
 import { useInstall } from "@/lib/install";
+import { useDurableStorage } from "@/lib/durableStorage";
 import pkg from "../../../package.json";
 
 const GOALS: { key: NonNullable<UserProfile["goal"]>; label: string }[] = [
@@ -116,6 +117,30 @@ function InstallRow() {
       </Row>
     );
   return null;
+}
+
+/** Whether the browser promised to keep this site's data (Safari can otherwise clear it after weeks unused). */
+function StorageRow() {
+  const [state, keep] = useDurableStorage();
+  if (state === "unsupported" || state === "unknown") return null;
+  return (
+    <Row
+      label="Storage on this device"
+      hint={
+        state === "kept"
+          ? "Your browser keeps Trainova's data and won't clear it to free up space."
+          : "Your browser may clear Trainova's data to free up space or after weeks unused. Ask it to keep the data, and export a backup now and then."
+      }
+    >
+      {state === "kept" ? (
+        <span className="badge-success">Kept</span>
+      ) : (
+        <button type="button" className="btn-secondary px-4 py-2.5 text-sm" onClick={keep}>
+          <ShieldCheck className="h-4 w-4" aria-hidden /> Keep my data
+        </button>
+      )}
+    </Row>
+  );
 }
 
 const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ key: String(n), label: String(n) }));
@@ -291,22 +316,7 @@ export default function ProfilePage() {
     router.push(SIGN_IN_PATH);
   };
 
-  const persisted = () => ({
-    units: state.units,
-    profile: state.profile,
-    audit: state.audit,
-    planChanges: state.planChanges,
-    devices: state.devices.filter((d) => d.owner != null),
-    exercises: state.exercises.filter((e) => e.owner != null),
-    programs: state.programs,
-    templates: state.templates,
-    sessions: state.sessions,
-    sets: state.sets,
-    feedback: state.feedback,
-    prs: state.prs,
-    bodyLog: state.bodyLog,
-    tombstones: state.tombstones,
-  });
+  const persisted = () => backupSource(state);
   const stamp = localDayKey(new Date());
 
   const onFile = async (file: File) => {
@@ -463,6 +473,7 @@ export default function ProfilePage() {
             </button>
           </div>
         </Row>
+        <StorageRow />
         <Row label="Restore from backup" hint="Replaces the data on this device with a Trainova JSON backup.">
           <input
             ref={fileRef}

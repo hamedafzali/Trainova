@@ -8,6 +8,7 @@ import { CoachCard, HeroCard, IconButton, ListCard, ListRow, SectionHeader, Stat
 import { Landing } from "@/components/Landing";
 import { Onboarding } from "@/components/Onboarding";
 import { Welcome } from "@/components/Welcome";
+import { GuestBackupCard } from "@/components/GuestBackupCard";
 import { recommendToday } from "@/domain/adaptive";
 import { estimateDuration } from "@/domain/duration";
 import { sessionMinutes } from "@/domain/periodStats";
@@ -85,7 +86,7 @@ export default function HomePage() {
       .slice(0, 3)
       .map((s) => ({ ...s, exerciseCount: exercisesIn.get(s.id)?.size ?? 0, minutes: sessionMinutes(s) }));
 
-    return { trained, weekDone, volume, recent, streak: weekStreak(trained, today) };
+    return { trained, weekDone, volume, recent, completedCount: completed.length, streak: weekStreak(trained, today) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions, sets, todayKey]);
 
@@ -192,6 +193,8 @@ export default function HomePage() {
       </HeroCard>
 
       <WeekStrip days={week} trained={stats.weekDone} today={todayKey} />
+
+      <GuestBackupCard completed={stats.completedCount} />
 
       {/* Key stats */}
       <StatBand

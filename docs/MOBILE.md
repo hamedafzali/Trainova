@@ -26,11 +26,13 @@ Current limits:
 
 ## Phase 1: harden the PWA (no new platform)
 
-1. **Account nudge:** prompt guests to back up or sign in after the third
-   workout. Flag the eviction risk on iOS when the app isn't installed.
-2. **Durable storage:** request persistent storage
-   (`navigator.storage.persist()`) and show the result in Profile → Your
-   data.
+1. **Account nudge (done):** after the third workout, Home shows guests a
+   card to create an account (their log carries over) or save a backup. In
+   iPhone Safari it warns that Safari can delete the log
+   (`src/components/GuestBackupCard.tsx`). "Not now" hides it for 30 days.
+2. **Durable storage (done):** guests with a workout ask the browser to keep
+   the site's storage (`src/lib/durableStorage.ts`); Profile → Your data
+   shows the result and offers "Keep my data".
 3. **Larger local store:** move the store from `localStorage` to IndexedDB
    (Zustand persist with an async storage). The current ~5 MB ceiling is the
    limit for years of sets.

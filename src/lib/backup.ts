@@ -13,6 +13,38 @@ export type BackupSource = Record<string, unknown> & {
   bodyLog: BodyweightEntry[];
 };
 
+/** Personal data a backup carries: everything the store persists except the session and the shared library. */
+export const BACKUP_KEYS = [
+  "units",
+  "profile",
+  "audit",
+  "planChanges",
+  "devices",
+  "exercises",
+  "programs",
+  "templates",
+  "sessions",
+  "sets",
+  "feedback",
+  "prs",
+  "bodyLog",
+  "checkIns",
+  "foodLog",
+  "mealPlans",
+  "tombstones",
+] as const;
+
+type Owned = { owner?: string | null };
+
+/** The backup's contents from the app's state; built-in devices and exercises stay out (every install has them). */
+export function backupSource(state: Record<(typeof BACKUP_KEYS)[number], unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of BACKUP_KEYS) out[k] = state[k];
+  out.devices = ((state.devices as Owned[] | undefined) ?? []).filter((d) => d.owner != null);
+  out.exercises = ((state.exercises as Owned[] | undefined) ?? []).filter((e) => e.owner != null);
+  return out;
+}
+
 /**
  * Full JSON backup. `schema` marks weights as already canonical kg so
  * `importBackup` (via upgradeWeights) never converts them a second time.

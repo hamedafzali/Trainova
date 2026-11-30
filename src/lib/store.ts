@@ -1021,9 +1021,10 @@ export const useStore = create<TrainovaState>()(
           feedback: list<SessionFeedback>(d.feedback),
           prs: list<PersonalRecord>(d.prs),
           bodyLog: list<BodyweightEntry>(d.bodyLog),
-          checkIns: list<RecoveryCheckIn>(d.checkIns),
-          foodLog: list<FoodLogEntry>(d.foodLog),
-          mealPlans: list<MealPlan>(d.mealPlans),
+          // Backups made before these were exported don't have them: keep what this device has.
+          checkIns: "checkIns" in d ? list<RecoveryCheckIn>(d.checkIns) : s.checkIns,
+          foodLog: "foodLog" in d ? list<FoodLogEntry>(d.foodLog) : s.foodLog,
+          mealPlans: "mealPlans" in d ? list<MealPlan>(d.mealPlans) : s.mealPlans,
           tombstones: list<Tombstone>(d.tombstones),
         }));
         return true;

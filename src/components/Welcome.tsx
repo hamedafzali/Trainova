@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BarChart3, Dumbbell, Eye, EyeOff, ListChecks, Smartphone, WifiOff } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { LANDING_PATH } from "@/lib/paths";
@@ -26,6 +26,10 @@ export function Welcome() {
   const cloud = isCloudEnabled();
 
   const [mode, setMode] = useState<"in" | "up">("in");
+  // "?mode=signup" (from the guest backup card) opens on Create account.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("up");
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
