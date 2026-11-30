@@ -53,8 +53,9 @@ Current limits:
    skipped if a workout was already started that day. The server sends from
    a loop started at boot (`src/instrumentation.ts`), safe with several
    instances. Off until `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
-   `VAPID_SUBJECT` are set. The native app has no notifications yet
-   (that's `expo-notifications`, Phase 2).
+   `VAPID_SUBJECT` are set. The native app doesn't use web push: it
+   schedules a local notification for the rest timer
+   (`mobile/src/features/restAlerts.ts`) and has no reminders yet.
 
 Exit criteria: no reported data loss for guests, and push works on an
 installed iPhone and an Android phone.

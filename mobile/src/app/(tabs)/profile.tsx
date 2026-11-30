@@ -9,6 +9,7 @@ import { apiFetch, signOut } from "@/lib/auth";
 import { pushState } from "@/lib/sync";
 import { useStore } from "@/lib/store";
 import { toast } from "@/lib/toast";
+import { AccountPrivacy } from "~/features/AccountPrivacy";
 import { Button, Card, Chip, Field, ListCard, ListRow, PageHeader, Screen, Segmented, Sheet, Txt } from "~/ui/kit";
 import { font, radius, usePalette, useThemePref, type ThemePreference } from "~/ui/theme";
 
@@ -169,6 +170,8 @@ export default function ProfileTab() {
         <ListRow icon={Trash2} tone="danger" title="Delete all workout data" onPress={confirmReset} last={!account} />
         {account && <ListRow icon={UserX} tone="danger" title="Delete account" onPress={() => setDeleting(true)} last />}
       </Section>
+
+      {account && <AccountPrivacy />}
 
       <Txt v="meta" style={{ textAlign: "center" }}>
         Trainova v{Constants.expoConfig?.version ?? "1.0.0"}

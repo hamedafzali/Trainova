@@ -125,7 +125,8 @@ These work in the web app and aren't in the native app yet:
   it opens the website);
 - creating custom exercises, and the AI swap and exercise-coach sheets;
 - the shareable PNG workout recap;
-- backup export/import, and the privacy and coach-link settings.
+- backup export/import, and downloading account data.
 
-AI consent can be given in the app (Coach screen). Turning it back off is
-done on the web (Profile → Privacy).
+Profile → Privacy, Coaches and Sessions (accounts only) match the web: AI
+consent and analytics switches, accepting or removing a coach, and signing
+out on all devices.
