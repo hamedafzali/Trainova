@@ -7,7 +7,7 @@ describe("cspFor", () => {
   it("allows scripts only by nonce, never inline or eval in production", () => {
     const csp = cspFor("abc");
     const script = csp.split("; ").find((d) => d.startsWith("script-src"));
-    expect(script).toBe("script-src 'self' 'nonce-abc' 'strict-dynamic'");
+    expect(script).toBe("script-src 'self' 'nonce-abc' 'strict-dynamic' 'wasm-unsafe-eval'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
   });

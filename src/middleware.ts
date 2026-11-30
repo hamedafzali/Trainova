@@ -4,11 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 // nonce from the request's CSP header and puts it on its own scripts; the root
 // layout puts it on the no-flash theme script. 'strict-dynamic' lets those
 // scripts load the app's chunks. Styles stay 'unsafe-inline' for React style
-// attributes. Everything else is same-origin.
+// attributes. 'wasm-unsafe-eval' lets the barcode scanner compile its
+// WebAssembly reader (it allows WebAssembly only, not JS eval). Everything
+// else is same-origin.
 export function cspFor(nonce: string, dev = false): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
