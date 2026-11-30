@@ -146,7 +146,7 @@ After M5 (2026-10-18): typecheck, lint, 314/314 tests, build — all pass.
 
 - **AI reads the synced copy.** The analyst route builds evidence from `user_state`, so unsynced local workouts aren't in the AI reading; the UI labels it "From your last synced data". The on-screen measurements are computed locally and always current.
 - **Strict validator.** Any number in the AI reply that isn't a fact (or its whole-number rounding / absolute value) rejects the whole reply and the rule-based reading is shown. Expect some fallbacks with weaker models; fallback rate is tracked per task on `/admin/ai`.
-- **Analysis cache is in-process** (500 entries, keyed by user, data version, period, day). Fine for one instance; move to Redis if the app is scaled out.
+- **Analysis cache** is in Redis (keyed by user, data version, period, day; 2-day expiry), with a 500-entry in-process fallback when Redis is down.
 - **Signed-in AI path not rendered locally** (no DB/key in the preview); covered by PGlite integration tests with the model mocked.
 
 After M8 (2026-10-19): typecheck, lint, 408/408 tests, build — all pass. Recovery and nutrition cards checked at 390 px in dark and light.

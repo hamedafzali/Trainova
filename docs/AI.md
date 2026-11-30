@@ -12,8 +12,8 @@ gets rejected.
 |---|---|---|---|---|
 | `analyst`: training analysis | `POST /api/ai/analyst` | deep | synced document → `buildAnalystEvidence` | `ruleInterpretation` |
 | `exercise_coach`: in-workout sheet | `POST /api/ai/exercise-coach` | fast | synced document → `buildExerciseContext` + `assessSets` | `ruleReading` |
-| `trainer.chat`: plan chat with actions | `POST /api/ai/trainer` | deep | client context, parsed and size-capped | error message, no actions |
-| `trainer.review`: weekly status | `POST /api/ai/review` | deep | client context, parsed and size-capped | the deterministic status card |
+| `trainer.chat`: plan chat with actions | `POST /api/ai/trainer` | deep | built from the synced log (client sends only its day and view) | error message, no actions |
+| `trainer.review`: weekly status | `POST /api/ai/review` | deep | built from the synced log (client sends only its day and view) | the deterministic status card |
 | `coach.intro`: one line above Signals | `POST /api/ai/coach` `intro` | fast | client situations (no numbers) | no intro |
 | `coach.meals`: meal ideas | `POST /api/ai/coach` `meals` | fast | targets recomputed on the server (`mealIdeasInputFor`) | static ideas |
 
@@ -101,8 +101,6 @@ version.
 
 ## Known gaps
 
-- **Client-built context:** trainer chat and review still receive a context
-  built by the client. It is parsed, bounded and validated, but not rebuilt
-  from the synced document as the analyst and exercise coach are.
-- **Caches:** the analyst cache is in-process. Move it to Redis before
-  running more than one app instance.
+- **Caches:** analyses are cached in Redis for two days
+  (`src/server/analystCache.ts`), so instances share them; an in-process map
+  takes over when Redis is down.

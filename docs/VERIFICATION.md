@@ -77,8 +77,8 @@ These are ordered by how much they matter before or soon after release.
 5. **Pages render per request.** The nonce CSP (`src/middleware.ts`) needs a
    fresh nonce on every page, so no page is prerendered. Pages are client
    shells, so the cost is small, but watch response times after deploy.
-6. **In-process analyst cache.** This is fine for one instance. Move it to
-   Redis before scaling out.
+6. **Analyst cache in Redis.** Analyses are shared across instances and
+   expire after two days; an in-process map takes over when Redis is down.
 7. **Readiness is a heuristic.** The exercise coach and trainer now see the
    band and its reasons (never the score), and the coach won't add load on a
    low band. The estimate itself is rule-based, not validated against outcomes.

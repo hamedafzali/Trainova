@@ -6,21 +6,11 @@ import { getPool } from "@/server/db";
 import { getSessionUser } from "@/server/session";
 import { dayFrom } from "@/server/clientDay";
 import { ANALYST_PERIODS, ANALYST_SCHEMA } from "@/domain/analyst";
-import { analyse, analystInputFromState, type AnalystResult } from "@/services/ai/analyst";
+import { analyse, analystInputFromState } from "@/services/ai/analyst";
+import { getAnalysis, saveAnalysis } from "@/server/analystCache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-// One analysis per user, synced-data version, period and day. The data can't
-// change without the version changing, so a hit is always current.
-const MAX_CACHE = 500;
-const cache = new Map<string, AnalystResult>();
-
-function remember(key: string, value: AnalystResult) {
-  cache.delete(key);
-  cache.set(key, value);
-  if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!);
-}
 
 /**
  * POST { weeks, today } → { evidence, interpretation, fallback, dataVersion }.
@@ -51,7 +41,8 @@ export async function POST(request: NextRequest) {
   const dataVersion = row ? Number(row.version) : 0;
   const key = `${userId}:${dataVersion}:${weeks}:${today}:${ANALYST_SCHEMA}:${ai ? "ai" : "rules"}`;
 
-  let result = cache.get(key);
+  // One analysis per user, synced-data version, period and day (shared across instances).
+  let result = await getAnalysis(key);
   const cached = Boolean(result);
   if (!result) {
     try {
@@ -64,7 +55,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Something went wrong. Try again.", code: "INTERNAL" }, { status: 500 });
     }
     // An outage is retried on the next request rather than remembered.
-    if (result.fallback !== "unavailable") remember(key, result);
+    if (result.fallback !== "unavailable") await saveAnalysis(key, result);
   }
   return NextResponse.json({ ...result, dataVersion, cached });
 }
