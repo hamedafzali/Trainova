@@ -38,6 +38,7 @@ first two are required to run with accounts.
 | `MISTRAL_MODEL`, `MISTRAL_MODEL_DEEP`, `MISTRAL_MODEL_FAST` | no | Pin a model for every tier, or per tier. Empty means automatic (see `docs/AI.md`). |
 | `AI_DAILY_LIMIT` | no | AI requests per user per day. Default 200. |
 | `MISTRAL_MIN_INTERVAL_MS`, `MISTRAL_RETRY_BASE_MS` | no | Model-call spacing and retry backoff. Defaults 1100 / 1500. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | no | Web push (rest-timer alerts, workout reminders) for signed-in browsers. Off until all three are set. Generate the pair once with `npx web-push generate-vapid-keys`; the subject is a `mailto:` or `https://` contact. Changing the keys makes every browser subscribe again, which happens on its next visit to Profile. |
 | `NEXT_PUBLIC_SENTRY_DSN` | no | Passed through by compose. Nothing reads it yet. |
 
 ## Deploy

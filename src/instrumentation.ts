@@ -16,6 +16,11 @@ export async function register() {
     if (pool) {
       const { ensureMigrated } = await import("@/server/migrations");
       await ensureMigrated(pool).catch((e) => console.error(`[db] ${(e as Error).message}`));
+
+      // Web push (rest timer, reminders) runs only when VAPID keys are set.
+      const { pushConfig, startPushLoop } = await import("@/server/push");
+      const push = pushConfig();
+      if (push) startPushLoop(pool, push);
     }
   }
 }

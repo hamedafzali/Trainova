@@ -20,6 +20,8 @@ import { SCHEMA_VERSION } from "@/domain/legacy";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AccountPrivacy } from "@/components/AccountPrivacy";
+import { NotificationSettings } from "@/components/NotificationSettings";
+import { disablePush } from "@/lib/push";
 import { Stepper } from "@/components/Stepper";
 import { CardSkeleton } from "@/components/Skeleton";
 import { PageHeader } from "@/components/kit";
@@ -311,6 +313,8 @@ export default function ProfilePage() {
     const account = session?.mode === "account";
     // Flush pending changes, then clear this device so the next account starts clean.
     if (account) await pushState();
+    // This browser stops getting the old account's notifications.
+    if (account) await disablePush().catch(() => undefined);
     await signOut();
     state.leaveSession({ wipe: account });
     router.push(SIGN_IN_PATH);
@@ -448,6 +452,12 @@ export default function ProfilePage() {
         </Row>
         <InstallRow />
       </Section>
+
+      {session?.mode === "account" && (
+        <Section title="Notifications" id="notifications">
+          <NotificationSettings />
+        </Section>
+      )}
 
       <Section title="Your data">
         <Row

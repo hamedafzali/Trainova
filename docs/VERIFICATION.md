@@ -85,6 +85,11 @@ These are ordered by how much they matter before or soon after release.
 8. **Self-reported nutrition gates.** Age, pregnancy and medical flags are
    whatever the user enters. The server takes the stricter of the client and
    synced values but can't verify them.
+9. **Web push not yet tried on real phones.** Delivery is covered by tests
+   against a fake push service only. After setting the VAPID keys, turn on
+   both notifications on an installed iPhone and an Android phone, start a
+   rest, lock the screen, and check the alert arrives on time; then set a
+   reminder a few minutes ahead.
 
 ## Behaviour changes users will notice
 

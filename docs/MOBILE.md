@@ -20,7 +20,9 @@ Current limits:
 - **iOS storage:** iOS Safari may evict site storage for sites that go
   unused for weeks, unless the app was added to the Home Screen. A guest
   with no account can lose data that way.
-- **No push:** rest timers and reminders work only while the app is open.
+- **Push needs an account:** rest-timer alerts and reminders are sent by
+  the server, so guests only get the timer while the app is open. On
+  iPhone, only the Home Screen app can receive them.
 - **No health data:** no access to HealthKit or Health Connect.
 - **Not in the stores:** some users only find apps through the stores.
 
@@ -41,9 +43,18 @@ Current limits:
 4. **Wake lock (done):** the screen stays on during a live workout
    (`src/lib/wakeLock.ts` on the web where the Wake Lock API exists;
    `expo-keep-awake` in the native app).
-5. **Web push** (iOS 16.4+ for installed apps, and Android) for the rest
-   timer finishing and for workout reminders. Needs VAPID keys and a
-   `push_subscriptions` table.
+5. **Web push (done, needs keys):** signed-in browsers can turn on
+   rest-timer alerts and workout reminders in Profile → Notifications
+   (`src/lib/push.ts`, `src/server/push.ts`, `public/sw.js`). On iPhone it
+   works only in the app added to the Home Screen (iOS 16.4+). When the app
+   goes to the background mid-rest it asks the server to push when the rest
+   ends, and cancels that on return. Reminders go out once on each chosen
+   day at the chosen time (local to the browser's time zone), and are
+   skipped if a workout was already started that day. The server sends from
+   a loop started at boot (`src/instrumentation.ts`), safe with several
+   instances. Off until `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+   `VAPID_SUBJECT` are set. The native app has no notifications yet
+   (that's `expo-notifications`, Phase 2).
 
 Exit criteria: no reported data loss for guests, and push works on an
 installed iPhone and an Android phone.

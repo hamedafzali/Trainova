@@ -17,6 +17,7 @@ explains why sessions have an explicit `status`, and is kept for history.
 | Server data | Postgres 16 (`pg`), schema migrated at boot |
 | Cache / limits | Redis (`ioredis`), with an in-process fallback when it is down |
 | AI | Mistral (`@mistralai/mistralai`), see `docs/AI.md` |
+| Push | `web-push` (VAPID); a sender loop started at boot, see `src/server/push.ts` |
 | Auth | `jose` JWT in an HttpOnly cookie, `bcryptjs` password hashes |
 | Tests | Vitest + Testing Library; PGlite for route integration tests |
 

@@ -1,7 +1,8 @@
-// Minimal app-shell service worker. Data lives in localStorage, so offline support
+// App-shell service worker. The log lives on the device (IndexedDB), so offline support
 // here just means: keep the app loadable without a network. Network-first with a
-// cache fallback for navigations and static assets.
-const CACHE = "trainova-shell-v31";
+// cache fallback for navigations and static assets. It also shows web push
+// notifications (rest timer, workout reminders).
+const CACHE = "trainova-shell-v32";
 const SHELL = ["/", "/start", "/app", "/templates", "/history", "/progress", "/nutrition", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -29,5 +30,36 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() => caches.match(request).then((hit) => hit || caches.match("/")))
+  );
+});
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    /* not ours */
+  }
+  const title = typeof data.title === "string" ? data.title : "Trainova";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" ? data.body : "",
+      tag: typeof data.tag === "string" ? data.tag : undefined,
+      renotify: data.tag === "rest",
+      icon: "/icon-192.png",
+      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      // An open app is already where the user left it (mid-workout), so just bring it forward.
+      for (const c of list) if ("focus" in c) return c.focus();
+      return self.clients.openWindow(url);
+    })
   );
 });

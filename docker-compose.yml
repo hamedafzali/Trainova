@@ -35,6 +35,11 @@ services:
       - GEMINI_MODEL=${GEMINI_MODEL:-}
       - GROQ_MODEL=${GROQ_MODEL:-}
       - LLM_PROVIDERS=${LLM_PROVIDERS:-}
+      # Web push (rest timer, workout reminders). Off until all three are set;
+      # generate a pair with `npx web-push generate-vapid-keys`. Subject: mailto: or https: URL.
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
+      - VAPID_SUBJECT=${VAPID_SUBJECT:-}
       # Optional: SMTP for password-reset emails + public URL for the reset link.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}

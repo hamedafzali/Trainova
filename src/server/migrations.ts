@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { sql as baseline } from "./migrations/001_baseline";
 import { sql as security } from "./migrations/002_security";
 import { sql as stateVersion } from "./migrations/003_state_version";
+import { sql as push } from "./migrations/004_push";
 
 /**
  * Ordered, append-only schema migrations. `db/init` only runs when Postgres
@@ -15,6 +16,7 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
   { id: "001_baseline", sql: baseline },
   { id: "002_security", sql: security },
   { id: "003_state_version", sql: stateVersion },
+  { id: "004_push", sql: push },
 ];
 
 // Arbitrary constant so concurrent app instances don't migrate simultaneously.
