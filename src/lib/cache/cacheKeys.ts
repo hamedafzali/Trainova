@@ -9,6 +9,8 @@ export const CACHE_KEYS = {
   AI_COACH_INTRO: (userId: string, contextHash: string) => `ai:coach:intro:${userId}:${contextHash}`,
   AI_COACH_MEALS: (userId: string, contextHash: string) => `ai:coach:meals:${userId}:${contextHash}`,
   AI_COACH_MEAL_PLAN: (userId: string, contextHash: string) => `ai:coach:meal_plan:${userId}:${contextHash}`,
+  // Not per user: the terms depend only on the text typed.
+  AI_FOOD_FIND: (query: string) => `ai:food_find:${query}`,
 
   // User data cache keys
   USER_PROFILE: (userId: string) => `user:profile:${userId}`,

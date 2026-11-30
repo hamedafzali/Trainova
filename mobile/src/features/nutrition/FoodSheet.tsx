@@ -1,14 +1,16 @@
-// Logging one food on the phone (mount it only while open, so it starts fresh each time): search the built-in foods, packaged foods
-// through our server (by name or a typed barcode), or a quick calorie entry.
+// Logging one food on the phone (mount it only while open, so it starts fresh each time): search the built-in foods, then the
+// full USDA list and packaged foods through our server (by name or a typed barcode), the AI finder for anything else, or a
+// quick calorie entry.
 // The web version also scans barcodes with the camera; here that would need
 // expo-camera and a new native build, so typing the number is the path.
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { Barcode, ChevronLeft, Clock, Package, Search, Utensils } from "lucide-react-native";
+import { Barcode, ChevronLeft, Clock, Database, Package, Search, Sparkles, Utensils } from "lucide-react-native";
 import { BUILT_IN_FOODS } from "@/data/foods";
 import { FOOD_LIMITS, MEAL_LABEL, MEAL_SLOTS, macrosFor, recentFoods, searchFoods, type FoodItem, type MealSlot } from "@/domain/food";
-import { BARCODE_RE, foodFromEntry, logFoodItem, lookupFood } from "@/lib/nutritionActions";
+import { useAiStatus } from "@/lib/ai";
+import { BARCODE_RE, aiFindFood, foodFromEntry, isUsdaFood, logFoodItem, lookupFood } from "@/lib/nutritionActions";
 import { useStore } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { Button, Chip, EmptySlot, Field, ListCard, ListRow, Row, Sheet, Txt } from "~/ui/kit";
@@ -68,13 +70,20 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
   const [query, setQuery] = useState("");
   // Results and messages belong to the query that produced them.
   const [found, setFound] = useState<{ q: string; foods: FoodItem[] | null; note: string | null } | null>(null);
+  const [aiFound, setAiFound] = useState<{ q: string; foods: FoodItem[]; note: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const ai = useAiStatus();
+  const aiOn = ai.available === true && ai.signedIn && ai.consented === true;
   const q = query.trim();
   const remote = found?.q === q ? found.foods : null;
-  const note = found?.q === q ? found.note : null;
+  const aiFoods = aiFound?.q === q ? aiFound.foods : null;
+  const note = (aiFound?.q === q ? aiFound.note : null) ?? (found?.q === q ? found.note : null);
+  const usda = remote?.filter(isUsdaFood) ?? [];
+  const packaged = remote?.filter((f) => !isUsdaFood(f)) ?? [];
   const isBarcode = BARCODE_RE.test(q);
-  const recent = useMemo(() => recentFoods(log, 8), [log]);
-  const local = useMemo(() => (q ? searchFoods(BUILT_IN_FOODS, q, 20) : []), [q]);
+  const recent = recentFoods(log, 8);
+  const local = q ? searchFoods(BUILT_IN_FOODS, q, 20) : [];
 
   const searchPackaged = async () => {
     setBusy(true);
@@ -86,7 +95,24 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
       else setFound({ q, foods: null, note: "No product found for that barcode. Try a search or a quick add." });
       return;
     }
-    setFound({ q, foods: r.foods ?? [], note: r.foods?.length ? null : "No packaged foods matched." });
+    const foods = r.foods ?? [];
+    setFound({ q, foods, note: foods.length ? (r.packagedError ?? null) : r.packagedError ? `No matches in the USDA list. ${r.packagedError}` : "Nothing matched. Try other words, or a quick add." });
+  };
+
+  const askAi = async () => {
+    setAiBusy(true);
+    const r = await aiFindFood(q);
+    setAiBusy(false);
+    setAiFound({
+      q,
+      foods: r.foods ?? [],
+      note:
+        r.foods === null
+          ? "The AI couldn't search right now. Try a quick add."
+          : r.foods.length === 0
+            ? `No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`
+            : null,
+    });
   };
 
   const rows = (items: { key: string; name: string; meta: string; food: FoodItem | null }[], icon: typeof Search) => (
@@ -118,13 +144,19 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
           )}
         </View>
       )}
-      {!q && recent.length === 0 && <EmptySlot>Search for a food, or type the barcode from a package.</EmptySlot>}
+      {!q && recent.length === 0 && <EmptySlot>Search thousands of foods, or type the barcode from a package.</EmptySlot>}
 
       {q && local.length > 0 && rows(local.map((f) => ({ key: f.id, name: f.name, meta: `${f.kcal} kcal per 100 g`, food: f })), Utensils)}
-      {q && remote && remote.length > 0 && (
+      {q && usda.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Txt v="eyebrow">More foods (USDA)</Txt>
+          {rows(usda.map((f) => ({ key: f.id, name: f.name, meta: `${f.kcal} kcal per 100 g · ${f.p} g protein`, food: f })), Database)}
+        </View>
+      )}
+      {q && packaged.length > 0 && (
         <View style={{ gap: 8 }}>
           <Txt v="eyebrow">Packaged foods</Txt>
-          {rows(remote.map((f) => ({ key: f.id, name: f.name, meta: `${f.brand ? `${f.brand} · ` : ""}${f.kcal} kcal per 100 g`, food: f })), Package)}
+          {rows(packaged.map((f) => ({ key: f.id, name: f.name, meta: `${f.brand ? `${f.brand} · ` : ""}${f.kcal} kcal per 100 g`, food: f })), Package)}
         </View>
       )}
       {q && remote === null && !note && (
@@ -132,11 +164,22 @@ function SearchView({ onPick, onQuick }: { onPick: (f: FoodItem) => void; onQuic
           variant="secondary"
           icon={isBarcode ? Barcode : Package}
           busy={busy}
-          label={isBarcode ? "Look up this barcode" : `Search packaged foods for “${q}”`}
+          label={isBarcode ? "Look up this barcode" : `Search all foods for “${q}”`}
           onPress={searchPackaged}
         />
       )}
+      {q && aiFoods && aiFoods.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Txt v="eyebrow">Found with AI · values from USDA</Txt>
+          {rows(aiFoods.map((f) => ({ key: `ai:${f.id}`, name: f.name, meta: `${f.kcal} kcal per 100 g · ${f.p} g protein`, food: f })), Sparkles)}
+        </View>
+      )}
+      {aiOn && q.length >= 2 && remote !== null && aiFoods === null && !isBarcode && (
+        <Button variant="secondary" icon={Sparkles} busy={aiBusy} label={`Not here? Ask AI to find “${q}”`} onPress={askAi} />
+      )}
       {note && <Txt v="bodySm">{note}</Txt>}
+      {q && (usda.length > 0 || (aiFoods?.length ?? 0) > 0) && <Txt v="meta">Food values from USDA FoodData Central.</Txt>}
+      {q && packaged.length > 0 && <Txt v="meta">Packaged food data from Open Food Facts (ODbL).</Txt>}
     </>
   );
 }

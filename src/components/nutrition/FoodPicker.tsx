@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Barcode, Camera, Package, Search, X } from "lucide-react";
+import { ArrowLeft, Barcode, Camera, Package, Search, Sparkles, X } from "lucide-react";
+import { useAiStatus } from "@/lib/ai";
 import { useStore } from "@/lib/store";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { toast } from "@/lib/toast";
 import { BUILT_IN_FOODS } from "@/data/foods";
-import { BARCODE_RE, foodFromEntry, lookupFood } from "@/lib/nutritionActions";
+import { BARCODE_RE, aiFindFood, foodFromEntry, isUsdaFood, lookupFood } from "@/lib/nutritionActions";
 import {
   FOOD_LIMITS,
   MEAL_LABEL,
@@ -55,6 +56,10 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
   const [remote, setRemote] = useState<FoodItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [aiFoods, setAiFoods] = useState<FoodItem[] | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const ai = useAiStatus();
+  const aiOn = ai.available === true && ai.signedIn && ai.consented === true;
 
   const recent = useMemo(() => recentFoods(log, 8), [log]);
   const local = useMemo(() => searchFoods(BUILT_IN_FOODS, query, 20), [query]);
@@ -63,6 +68,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
   useEffect(() => {
     setRemote(null);
     setNote(null);
+    setAiFoods(null);
   }, [q]);
 
   const searchPackaged = async () => {
@@ -77,7 +83,18 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
       return;
     }
     setRemote(r.foods ?? []);
-    if (!r.foods?.length) setNote("No packaged foods matched.");
+    if (!r.foods?.length) setNote(r.packagedError ? `No matches in the USDA list. ${r.packagedError}` : "Nothing matched. Try other words, or a quick add.");
+    else if (r.packagedError) setNote(r.packagedError);
+  };
+
+  const askAi = async () => {
+    setAiBusy(true);
+    setNote(null);
+    const r = await aiFindFood(q);
+    setAiBusy(false);
+    setAiFoods(r.foods ?? []);
+    if (r.foods === null) setNote("The AI couldn't search right now. Try a quick add.");
+    else if (r.foods.length === 0) setNote(`No food in the USDA list fits “${q}”. Use a quick add with the label's numbers.`);
   };
 
   const onScanned = async (code: string) => {
@@ -167,6 +184,8 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
   }
 
   const rows = q ? local : [];
+  const usda = remote?.filter(isUsdaFood) ?? [];
+  const packaged = remote?.filter((f) => !isUsdaFood(f)) ?? [];
   return (
     <>
       {header(`Add to ${MEAL_LABEL[meal].toLowerCase()}`)}
@@ -213,7 +232,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
           />
         )}
         {!q && recent.length === 0 && (
-          <p className="px-5 py-6 text-center text-sm text-muted">Search 140 common foods, scan a packaged one, or add calories directly.</p>
+          <p className="px-5 py-6 text-center text-sm text-muted">Search thousands of foods, scan a packaged one, or add calories directly.</p>
         )}
         {q && rows.length > 0 && (
           <FoodList
@@ -222,10 +241,17 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
             onPick={(item) => item.food && setView({ kind: "amount", food: item.food })}
           />
         )}
-        {q && remote && remote.length > 0 && (
+        {q && usda.length > 0 && (
+          <FoodList
+            title="More foods (USDA)"
+            items={usda.map((f) => ({ key: f.id, name: f.name, meta: `${f.kcal} kcal / 100 g · ${f.p} g protein`, food: f }))}
+            onPick={(item) => item.food && setView({ kind: "amount", food: item.food })}
+          />
+        )}
+        {q && packaged.length > 0 && (
           <FoodList
             title="Packaged foods"
-            items={remote.map((f) => ({ key: f.id, name: f.name, meta: `${f.brand ? `${f.brand} · ` : ""}${f.kcal} kcal / 100 g`, food: f }))}
+            items={packaged.map((f) => ({ key: f.id, name: f.name, meta: `${f.brand ? `${f.brand} · ` : ""}${f.kcal} kcal / 100 g`, food: f }))}
             onPick={(item) => item.food && setView({ kind: "amount", food: item.food })}
           />
         )}
@@ -233,7 +259,22 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
           <div className="p-4">
             <button type="button" className="btn-ghost w-full" onClick={searchPackaged} disabled={busy} data-testid="food-search-packaged">
               {BARCODE_RE.test(q) ? <Barcode className="h-4 w-4" aria-hidden /> : <Package className="h-4 w-4" aria-hidden />}
-              {busy ? "Searching…" : BARCODE_RE.test(q) ? "Look up this barcode" : `Search packaged foods for “${q}”`}
+              {busy ? "Searching…" : BARCODE_RE.test(q) ? "Look up this barcode" : `Search all foods for “${q}”`}
+            </button>
+          </div>
+        )}
+        {q && aiFoods && aiFoods.length > 0 && (
+          <FoodList
+            title="Found with AI · values from USDA"
+            items={aiFoods.map((f) => ({ key: `ai:${f.id}`, name: f.name, meta: `${f.kcal} kcal / 100 g · ${f.p} g protein`, food: f }))}
+            onPick={(item) => item.food && setView({ kind: "amount", food: item.food })}
+          />
+        )}
+        {aiOn && q.length >= 2 && remote !== null && aiFoods === null && !BARCODE_RE.test(q) && (
+          <div className="px-4 pb-4">
+            <button type="button" className="btn-ghost w-full" onClick={askAi} disabled={aiBusy} data-testid="food-ask-ai">
+              <Sparkles className="h-4 w-4" aria-hidden />
+              {aiBusy ? "Asking…" : `Not here? Ask AI to find “${q}”`}
             </button>
           </div>
         )}
@@ -242,7 +283,10 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
             {note}
           </p>
         )}
-        {(remote?.length ?? 0) > 0 && (
+        {(usda.length > 0 || (aiFoods?.length ?? 0) > 0) && (
+          <p className="px-5 pb-2 text-center text-[11px] text-muted">Food values from USDA FoodData Central.</p>
+        )}
+        {packaged.length > 0 && (
           <p className="px-5 pb-4 text-center text-[11px] text-muted">Packaged food data from Open Food Facts (ODbL).</p>
         )}
       </div>

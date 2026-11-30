@@ -11,7 +11,7 @@
 
 export type AiTier = "deep" | "fast";
 
-export type AiTask = "analyst" | "trainer.chat" | "trainer.review" | "exercise_coach" | "coach.intro" | "coach.meals" | "coach.meal_plan";
+export type AiTask = "analyst" | "trainer.chat" | "trainer.review" | "exercise_coach" | "coach.intro" | "coach.meals" | "coach.meal_plan" | "food.find";
 
 export const AI_TASKS: Record<AiTask, { capability: string; tier: AiTier }> = {
   analyst: { capability: "analyst", tier: "deep" },
@@ -21,6 +21,7 @@ export const AI_TASKS: Record<AiTask, { capability: string; tier: AiTier }> = {
   "coach.intro": { capability: "coach", tier: "fast" },
   "coach.meals": { capability: "coach", tier: "fast" },
   "coach.meal_plan": { capability: "coach", tier: "fast" },
+  "food.find": { capability: "coach", tier: "fast" },
 };
 
 /** Best first for each tier; all support JSON mode. */

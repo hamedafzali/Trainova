@@ -1,5 +1,5 @@
-// Nutrition actions shared by the web and the native app: packaged-food
-// lookup, building and editing a week's meal plan, and logging from it.
+// Nutrition actions shared by the web and the native app: food lookup
+// (the full USDA list and packaged foods, or the AI finder), building and editing a week's meal plan, and logging from it.
 
 import { BUILT_IN_FOODS } from "@/data/foods";
 import {
@@ -26,9 +26,12 @@ import { postCoach } from "@/lib/useCoachData";
 export const BARCODE_RE = /^\d{8,14}$/;
 export const FOOD_BY_ID = new Map(BUILT_IN_FOODS.map((f) => [f.id, f]));
 
-export type LookupResult = { food?: FoodItem | null; foods?: FoodItem[]; error?: string };
+export type LookupResult = { food?: FoodItem | null; foods?: FoodItem[]; packagedError?: string | null; error?: string };
 
-/** Packaged foods by search text or barcode, through our server (Open Food Facts). */
+/** True for a food from the full USDA list (rather than the built-in list or a package). */
+export const isUsdaFood = (f: FoodItem) => f.id.startsWith("usda:");
+
+/** Foods by search text (the full USDA list, then packaged foods) or a product by barcode, through our server. */
 export async function lookupFood(query: { q: string } | { barcode: string }): Promise<LookupResult> {
   const params = "barcode" in query ? `barcode=${query.barcode}` : `q=${encodeURIComponent(query.q)}`;
   try {
@@ -39,6 +42,17 @@ export async function lookupFood(query: { q: string } | { barcode: string }): Pr
   } catch {
     return { error: "You're offline. The built-in foods still work." };
   }
+}
+
+/**
+ * Foods for text the searches didn't find, in any language: the AI turns it
+ * into search terms and the server searches the built-in and USDA lists, so
+ * the values are USDA's. `foods` is null when the AI couldn't help.
+ */
+export async function aiFindFood(q: string): Promise<{ foods: FoodItem[] | null }> {
+  const query = q.trim().toLowerCase();
+  const res = await postCoach<{ foods: FoodItem[] | null }>("food_find", { query }, stableHash({ food: query }));
+  return { foods: Array.isArray(res?.foods) ? res.foods : null };
 }
 
 /** A recent log entry as a food again, so it can be logged with a new amount. */
