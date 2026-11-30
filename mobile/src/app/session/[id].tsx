@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Share, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { useKeepAwake } from "expo-keep-awake";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Dumbbell, MoreVertical, Plus, Share2, StickyNote, Trash2 } from "lucide-react-native";
 import type { SessionDifficulty, WorkoutSet } from "@/domain/types";
@@ -34,6 +35,12 @@ function useNow(on: boolean) {
     return () => clearInterval(t);
   }, [on]);
   return now;
+}
+
+/** Keeps the screen on while mounted: rendered only during a live workout. */
+function KeepAwake() {
+  useKeepAwake("live-workout");
+  return null;
 }
 
 export default function SessionScreen() {
@@ -159,6 +166,7 @@ export default function SessionScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: p.bg }}>
+      {isActive && <KeepAwake />}
       {/* header */}
       <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: p.border, backgroundColor: p.bg }}>
         <Row gap={6}>

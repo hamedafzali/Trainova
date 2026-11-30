@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useWakeLock } from "@/lib/wakeLock";
 import {
   ArrowLeft,
   ArrowRight,
@@ -130,6 +131,9 @@ export default function SessionPage() {
       document.removeEventListener("keydown", esc);
     };
   }, [menuOpen]);
+
+  // Keep the screen on between sets while the workout is live.
+  useWakeLock(session?.status === "active");
 
   const finish = () => {
     if (!session) return;

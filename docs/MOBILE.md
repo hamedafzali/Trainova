@@ -36,8 +36,9 @@ Current limits:
 3. **Larger local store:** move the store from `localStorage` to IndexedDB
    (Zustand persist with an async storage). The current ~5 MB ceiling is the
    limit for years of sets.
-4. **Wake lock:** keep the screen on during a live workout (Wake Lock API,
-   where it's supported).
+4. **Wake lock (done):** the screen stays on during a live workout
+   (`src/lib/wakeLock.ts` on the web where the Wake Lock API exists;
+   `expo-keep-awake` in the native app).
 5. **Web push** (iOS 16.4+ for installed apps, and Android) for the rest
    timer finishing and for workout reminders. Needs VAPID keys and a
    `push_subscriptions` table.

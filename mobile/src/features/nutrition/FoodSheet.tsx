@@ -1,12 +1,11 @@
 // Logging one food on the phone (mount it only while open, so it starts fresh each time): search the built-in foods, then the
 // full USDA list and packaged foods through our server (by name or a typed barcode), the AI finder for anything else, or a
 // quick calorie entry.
-// The web version also scans barcodes with the camera; here that would need
-// expo-camera and a new native build, so typing the number is the path.
+// Barcodes are scanned with the camera (BarcodeCamera, expo-camera) or typed.
 
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { Barcode, ChevronLeft, Clock, Database, Package, Search, Sparkles, Utensils } from "lucide-react-native";
+import { Barcode, Camera, ChevronLeft, Clock, Database, Package, Search, Sparkles, Utensils } from "lucide-react-native";
 import { BUILT_IN_FOODS } from "@/data/foods";
 import { FOOD_LIMITS, MEAL_LABEL, MEAL_SLOTS, macrosFor, recentFoods, searchFoods, type FoodItem, type MealSlot } from "@/domain/food";
 import { useAiStatus } from "@/lib/ai";
@@ -15,6 +14,7 @@ import { useStore } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { Button, Chip, EmptySlot, Field, ListCard, ListRow, Row, Sheet, Txt } from "~/ui/kit";
 import { radius, usePalette } from "~/ui/theme";
+import { BarcodeCamera } from "./BarcodeCamera";
 import { DishEditor } from "./DishEditor";
 
 type View_ = { kind: "search" } | { kind: "amount"; food: FoodItem } | { kind: "quick" } | { kind: "dish"; dish: AiDish };
@@ -91,14 +91,18 @@ function SearchView({ onPick, onDish, onQuick }: { onPick: (f: FoodItem) => void
   const recent = recentFoods(log, 8);
   const local = q ? searchFoods(BUILT_IN_FOODS, q, 20) : [];
 
-  const searchPackaged = async () => {
+  const [scanning, setScanning] = useState(false);
+
+  const searchPackaged = async (code?: string) => {
+    const q_ = code ?? q;
+    const byBarcode = code !== undefined || isBarcode;
     setBusy(true);
-    const r = await lookupFood(isBarcode ? { barcode: q } : { q });
+    const r = await lookupFood(byBarcode ? { barcode: q_ } : { q: q_ });
     setBusy(false);
-    if (r.error) return setFound({ q, foods: null, note: r.error });
-    if (isBarcode) {
+    if (r.error) return setFound({ q: q_, foods: null, note: r.error });
+    if (byBarcode) {
       if (r.food) onPick(r.food);
-      else setFound({ q, foods: null, note: "No product found for that barcode. Try a search or a quick add." });
+      else setFound({ q: q_, foods: null, note: "No product found for that barcode. Try a search or a quick add." });
       return;
     }
     const foods = r.foods ?? [];
@@ -140,7 +144,21 @@ function SearchView({ onPick, onDish, onQuick }: { onPick: (f: FoodItem) => void
         returnKeyType="search"
         onSubmitEditing={() => (q && local.length === 0 ? void searchPackaged() : undefined)}
       />
-      <Button variant="secondary" small label="Quick add calories" onPress={onQuick} />
+      {scanning ? (
+        <BarcodeCamera
+          onCode={(code) => {
+            setScanning(false);
+            setQuery(code);
+            void searchPackaged(code);
+          }}
+          onCancel={() => setScanning(false)}
+        />
+      ) : (
+        <Row style={{ flexWrap: "wrap" }}>
+          <Button variant="secondary" small icon={Camera} label="Scan barcode" onPress={() => setScanning(true)} />
+          <Button variant="secondary" small label="Quick add calories" onPress={onQuick} />
+        </Row>
+      )}
 
       {!q && recent.length > 0 && (
         <View style={{ gap: 8 }}>
@@ -151,7 +169,7 @@ function SearchView({ onPick, onDish, onQuick }: { onPick: (f: FoodItem) => void
           )}
         </View>
       )}
-      {!q && recent.length === 0 && <EmptySlot>Search thousands of foods, or type the barcode from a package.</EmptySlot>}
+      {!q && recent.length === 0 && <EmptySlot>Search thousands of foods, or scan or type the barcode from a package.</EmptySlot>}
 
       {q && local.length > 0 && rows(local.map((f) => ({ key: f.id, name: f.name, meta: `${f.kcal} kcal per 100 g`, food: f })), Utensils)}
       {q && usda.length > 0 && (
@@ -172,7 +190,7 @@ function SearchView({ onPick, onDish, onQuick }: { onPick: (f: FoodItem) => void
           icon={isBarcode ? Barcode : Package}
           busy={busy}
           label={isBarcode ? "Look up this barcode" : `Search all foods for “${q}”`}
-          onPress={searchPackaged}
+          onPress={() => void searchPackaged()}
         />
       )}
       {q && aiDish && (
