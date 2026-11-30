@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { AlertTriangle, Check, Flame, Send, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Trophy, Undo2 } from "lucide-react-native";
+import { AlertTriangle, Check, Salad, Flame, Send, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Trophy, Undo2 } from "lucide-react-native";
 import { buildDeterministicInsights, type CoachInsight } from "@/domain/coach";
 import { describeAction, type TrainerAction } from "@/domain/trainer";
 import { postAi, setAiConsent, useAiStatus } from "@/lib/ai";
@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast";
 import { applyTrainerAction, undoTrainerAction } from "@/lib/trainerActions";
 import { currentTrainerContext } from "@/lib/trainerContext";
 import { useTrainingSummary } from "@/lib/useCoachData";
-import { Button, Card, EmptySlot, PageHeader, Row, Screen, SectionHeader, Txt } from "~/ui/kit";
+import { Button, Card, EmptySlot, ListCard, ListRow, PageHeader, Row, Screen, SectionHeader, Txt } from "~/ui/kit";
 import { alpha, radius, usePalette } from "~/ui/theme";
 
 const SUGGESTIONS = [
@@ -38,6 +38,7 @@ export default function CoachScreen() {
   const ai = useAiStatus();
   const ready = ai.available === true && ai.signedIn && ai.consented === true;
   const summary = useTrainingSummary();
+  const nutritionOn = !useStore((s) => s.profile.nutrition?.optOut);
   const insights = useMemo(() => buildDeterministicInsights(summary), [summary]);
   const messages = useCoachChat((s) => s.messages);
   const add = useCoachChat((s) => s.add);
@@ -125,6 +126,12 @@ export default function CoachScreen() {
   return (
     <Screen edges={ready ? ["top"] : ["top", "bottom"]} footer={composer}>
       <PageHeader back title="Coach" subtitle="Read from your own logs. The chat can build and adjust workouts." />
+
+      {nutritionOn && (
+        <ListCard>
+          <ListRow icon={Salad} tone="accent" title="Food log and meal plan" meta="Calories, macros and a week of meals" onPress={() => router.push("/nutrition")} last />
+        </ListCard>
+      )}
 
       <View>
         <SectionHeader title="Insights" />

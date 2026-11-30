@@ -4,10 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, RefreshCw, ShoppingBasket, Sparkles, Utensils } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useAiStatus } from "@/lib/ai";
-import { postCoach } from "@/lib/useCoachData";
-import { stableHash } from "@/lib/hash";
-import { uid } from "@/lib/id";
-import { toast } from "@/lib/toast";
+import { FOOD_BY_ID as byId, createMealPlan, logPlanMeal, swapPlanMeal, type CoachBody } from "@/lib/nutritionActions";
 import { localDayKey } from "@/domain/streak";
 import { BUILT_IN_FOODS } from "@/data/foods";
 import {
@@ -15,35 +12,23 @@ import {
   DIETS,
   DIET_LABEL,
   MEAL_LABEL,
-  autoChoices,
   dayTotals,
-  macrosFor,
   mealTotals,
-  planFromChoices,
   portionHint,
   shoppingList,
-  swapMeal,
   weekStartOf,
   type Diet,
-  type MealChoice,
-  type MealPlan,
   type MealSlot,
 } from "@/domain/food";
 import type { NutritionTargets } from "@/domain/coach";
 import { Segmented } from "@/components/ui/Segmented";
 import { shiftDay, WEEKDAYS } from "./dates";
 
-const byId = new Map(BUILT_IN_FOODS.map((f) => [f.id, f]));
-
-type CoachBody = { goal: unknown; sex: unknown; ageYears: unknown; heightCm: unknown; weightKg: unknown; sessionsPerWeek: number; nutrition: unknown };
-
 /** A week of meals sized to the targets: the foods come from the AI or the built-in planner, the amounts never do. */
 export function MealPlanView({ targets, coachBody, onSetTargets }: { targets: NutritionTargets | null; coachBody: CoachBody; onSetTargets: () => void }) {
   const today = localDayKey(new Date());
   const weekStart = weekStartOf(today);
   const plans = useStore((s) => s.mealPlans);
-  const saveMealPlan = useStore((s) => s.saveMealPlan);
-  const logFood = useStore((s) => s.logFood);
   const ai = useAiStatus();
   const aiOn = ai.available === true && ai.signedIn && ai.consented === true;
 
@@ -74,24 +59,7 @@ export function MealPlanView({ targets, coachBody, onSetTargets }: { targets: Nu
 
   const generate = async () => {
     setBusy(true);
-    const t = { targetCalories: targets.targetCalories, proteinG: targets.proteinG };
-    let choices: Record<MealSlot, MealChoice>[] | null = null;
-    let source: MealPlan["source"] = "auto";
-    if (aiOn) {
-      const cleanNote = note.trim().slice(0, 200);
-      const res = await postCoach<{ choices: Record<MealSlot, MealChoice>[] | null }>(
-        "meal_plan",
-        { ...coachBody, diet, note: cleanNote },
-        stableHash({ weekStart, diet, note: cleanNote, t, n: Date.now() })
-      );
-      if (res?.choices?.length === 7) {
-        choices = res.choices;
-        source = "ai";
-      }
-    }
-    if (!choices) choices = autoChoices(BUILT_IN_FOODS, diet, `${weekStart}:${diet}:${Date.now()}`);
-    const at = new Date().toISOString();
-    saveMealPlan({ id: uid(), weekStart, diet, source, ...t, days: planFromChoices(BUILT_IN_FOODS, choices, t), createdAt: at, updatedAt: at });
+    await createMealPlan({ weekStart, diet, note, targets, aiOn, coachBody });
     setBusy(false);
     setEditing(false);
     setDayIndex(todayIndex);
@@ -133,21 +101,8 @@ export function MealPlanView({ targets, coachBody, onSetTargets }: { targets: Nu
   const dayDate = shiftDay(plan.weekStart, dayIndex);
   const totals = day ? dayTotals(BUILT_IN_FOODS, day) : null;
 
-  const swap = (slot: MealSlot) => {
-    const days = swapMeal(BUILT_IN_FOODS, plan, dayIndex, slot, `${plan.id}:${dayIndex}:${slot}:${Date.now()}`);
-    saveMealPlan({ ...plan, days });
-  };
-
-  const logMeal = (slot: MealSlot) => {
-    const meal = day?.meals.find((m) => m.slot === slot);
-    if (!meal) return;
-    for (const it of meal.items) {
-      const f = byId.get(it.foodId);
-      if (!f) continue;
-      logFood({ date: dayDate, meal: slot, name: f.name, foodId: f.id, grams: it.grams, ...macrosFor(f, it.grams) });
-    }
-    toast(`Logged ${MEAL_LABEL[slot].toLowerCase()}`);
-  };
+  const swap = (slot: MealSlot) => swapPlanMeal(plan, dayIndex, slot);
+  const logMeal = (slot: MealSlot) => logPlanMeal(plan, dayIndex, slot, dayDate);
 
   return (
     <div className="space-y-5" data-testid="plan-view">

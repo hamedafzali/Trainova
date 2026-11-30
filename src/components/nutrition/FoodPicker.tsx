@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { toast } from "@/lib/toast";
 import { BUILT_IN_FOODS } from "@/data/foods";
+import { BARCODE_RE, foodFromEntry, lookupFood } from "@/lib/nutritionActions";
 import {
   FOOD_LIMITS,
   MEAL_LABEL,
@@ -19,41 +20,6 @@ import {
 } from "@/domain/food";
 import { Segmented } from "@/components/ui/Segmented";
 import { BarcodeScanner, barcodeScanSupported } from "./BarcodeScanner";
-
-const BARCODE_RE = /^\d{8,14}$/;
-const byId = new Map(BUILT_IN_FOODS.map((f) => [f.id, f]));
-
-/** A recent log entry as a food again, so it can be logged with a new amount. */
-function foodFromEntry(e: FoodLogEntry): FoodItem | null {
-  const built = e.foodId ? byId.get(e.foodId) : undefined;
-  if (built) return built;
-  if (!e.grams || e.grams <= 0) return null;
-  const k = 100 / e.grams;
-  return {
-    id: e.foodId ?? `q:${e.name}`,
-    name: e.name,
-    cat: "meal",
-    kcal: Math.round(e.kcal * k),
-    p: Math.round(e.p * k * 10) / 10,
-    c: Math.round(e.c * k * 10) / 10,
-    f: Math.round(e.f * k * 10) / 10,
-    portions: [
-      [`${e.grams} g (last time)`, e.grams],
-      ["100 g", 100],
-    ],
-  };
-}
-
-async function lookup(params: string): Promise<{ food?: FoodItem | null; foods?: FoodItem[]; error?: string }> {
-  try {
-    const res = await fetch(`/api/food?${params}`);
-    const body = (await res.json().catch(() => ({}))) as { food?: FoodItem | null; foods?: FoodItem[]; error?: string };
-    if (!res.ok) return { error: body.error ?? "Lookup failed." };
-    return body;
-  } catch {
-    return { error: "You're offline. The built-in foods still work." };
-  }
-}
 
 type View = { kind: "search" } | { kind: "amount"; food: FoodItem } | { kind: "quick" } | { kind: "scan" };
 
@@ -102,7 +68,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
   const searchPackaged = async () => {
     setBusy(true);
     setNote(null);
-    const r = BARCODE_RE.test(q) ? await lookup(`barcode=${q}`) : await lookup(`q=${encodeURIComponent(q)}`);
+    const r = BARCODE_RE.test(q) ? await lookupFood({ barcode: q }) : await lookupFood({ q });
     setBusy(false);
     if (r.error) return setNote(r.error);
     if (BARCODE_RE.test(q)) {
@@ -118,7 +84,7 @@ function PickerBody({ date, initialMeal, onClose }: { date: string; initialMeal:
     setView({ kind: "search" });
     setQuery(code);
     setBusy(true);
-    const r = await lookup(`barcode=${code}`);
+    const r = await lookupFood({ barcode: code });
     setBusy(false);
     if (r.error) return setNote(r.error);
     if (r.food) setView({ kind: "amount", food: r.food });
